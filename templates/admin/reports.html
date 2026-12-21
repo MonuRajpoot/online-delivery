@@ -1,0 +1,21 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import period_picker %}
+{% block title %}Reports · Admin{% endblock %}
+{% block page_title %}Business reports{% endblock %}
+{% block content %}
+<ul class="nav nav-pills mb-3 gap-1 flex-wrap">
+  {% for k, label in kinds.items() %}<li class="nav-item"><a class="nav-link {{ 'active' if k == kind }}" href="{{ url_for('admin.reports', kind=k, period=preset, start=request.args.get('start',''), end=request.args.get('end','')) }}">{{ label }}</a></li>{% endfor %}
+</ul>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div><h1 class="h4 fw-bold mb-0">{{ title }}</h1><div class="small text-muted">{{ start.strftime('%d %b %Y') }} – {{ end.strftime('%d %b %Y') }} · {{ total_rows }} rows{% if kind in ['customers','inventory'] %} (current snapshot){% endif %}</div></div>
+  <div class="d-flex gap-2 align-items-end flex-wrap">
+    {{ period_picker(preset, 'admin.reports', {'kind': kind}) }}
+    <a class="btn btn-sm btn-primary" href="{{ url_for('admin.report_export', kind=kind, period=preset, start=request.args.get('start',''), end=request.args.get('end','')) }}"><i class="fa-solid fa-file-csv me-1"></i>Download CSV</a>
+  </div>
+</div>
+<div class="table-card"><div class="table-responsive" style="max-height:70vh"><table class="table table-sm table-hover">
+  <thead class="sticky-top bg-white"><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in rows %}<tr>{% for v in r %}<td class="small">{{ v }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ headers|length }}" class="text-center text-muted py-4">No data for this period.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% if total_rows > rows|length %}<p class="small text-muted mt-2">Showing first {{ rows|length }} rows - download the CSV for all {{ total_rows }}.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import status_badge, pay_badge %}
+{% block title %}{{ order.order_number }} · Admin{% endblock %}
+{% block page_title %}Order {{ order.order_number }}{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<a href="{{ url_for('admin.orders') }}" class="small"><i class="fa-solid fa-arrow-left"></i> Orders</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 my-2">
+  <h1 class="h4 fw-bold mb-0">{{ order.order_number }} {{ status_badge(order) }}</h1>
+  <div>{{ pay_badge(order) }} <span class="small text-muted">{{ order.payment_method_label }}</span></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-soft p-4 mb-3">
+      <h2 class="h6 fw-bold">Items (snapshot at order time)</h2>
+      <table class="table table-sm"><thead><tr><th>Item</th><th>Portion</th><th class="text-end">Qty</th><th class="text-end">Unit</th><th class="text-end">Total</th><th class="text-end">Est. cost</th></tr></thead><tbody>
+        {% for i in order.items %}<tr><td>{{ i.name }}{% if i.component_list %}<div class="small text-muted">{{ i.component_list|map(attribute='name')|join(', ') }}</div>{% endif %}</td><td>{{ i.portion_name or '—' }}</td><td class="text-end">{{ i.quantity }}</td><td class="text-end">{{ i.unit_price|inr }}</td><td class="text-end">{{ i.line_total|inr }}</td><td class="text-end text-muted">{{ (i.unit_cost * i.quantity)|inr }}</td></tr>{% endfor %}
+      </tbody></table>
+      <div class="row small"><div class="col-6">Subtotal</div><div class="col-6 text-end">{{ order.subtotal|inr }}</div>
+        <div class="col-6">Discount {{ order.coupon_code or '' }}</div><div class="col-6 text-end text-green">−{{ order.discount|inr }}</div>
+        <div class="col-6">Delivery</div><div class="col-6 text-end">{{ order.delivery_charge|inr }}</div>
+        <div class="col-6 fw-bold">Total</div><div class="col-6 text-end fw-bold">{{ order.total|inr }}</div></div>
+    </div>
+    <div class="card-soft p-4 mb-3 small">
+      <div class="row g-3">
+        <div class="col-md-6"><div class="text-muted">Customer</div><div class="fw-600">{{ order.customer_name }} · {{ order.phone }}</div><a href="{{ url_for('admin.customer_detail', user_id=order.user_id) }}">View customer profile</a></div>
+        <div class="col-md-6"><div class="text-muted">{{ order.fulfilment_type|title }}</div>{% if order.address_line %}<div>{{ order.address_line }}{% if order.landmark %}, {{ order.landmark }}{% endif %} - {{ order.pincode }}</div><div class="text-muted">{{ order.zone.name if order.zone else '' }}</div>{% else %}<div>Takeaway</div>{% endif %}</div>
+        <div class="col-md-6"><div class="text-muted">Scheduled</div><div>{{ order.scheduled_date.strftime('%a %d %b %Y') }} · {{ order.slot_label }}</div><div class="text-muted">Required by {{ order.required_by|dt('%I:%M %p') }}</div></div>
+        <div class="col-md-6"><div class="text-muted">Notes</div><div>{{ order.notes or '—' }}</div></div>
+        <div class="col-12"><div class="text-muted">Inventory</div><div>{{ 'Ingredients deducted from stock' if order.inventory_deducted else 'Not deducted (deducted when the order is accepted)' }}</div></div>
+      </div>
+    </div>
+    <div class="card-soft p-4">
+      <h2 class="h6 fw-bold">Status history</h2>
+      {% for l in order.status_logs %}<div class="small py-1 border-bottom d-flex justify-content-between"><span><strong>{{ status_labels.get(l.status, l.status) }}</strong>{% if l.note %} - {{ l.note }}{% endif %}</span><span class="text-muted">{{ l.created_at|dt }}{% if l.changed_by %} · {{ l.changed_by.name }}{% endif %}</span></div>{% endfor %}
+      <h2 class="h6 fw-bold mt-3">Payments</h2>
+      {% for p in order.payments %}<div class="small py-1 border-bottom">{{ p.method }} · {{ p.amount|inr }} · <strong>{{ p.status }}</strong>{% if p.is_demo %} <span class="badge text-bg-warning">DEMO</span>{% endif %} {{ p.reference or '' }} <span class="text-muted">{{ p.note or '' }}</span></div>{% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    {% if order.is_open %}
+    <div class="card-soft p-4 mb-3">
+      <h2 class="h6 fw-bold">Update status</h2>
+      {% if order.payment_status in ['awaiting_payment','failed'] %}<div class="alert alert-warning small rounded-3">Awaiting customer payment - the order can't progress until paid or switched to cash.</div>{% endif %}
+      <div class="d-grid gap-2">
+      {% for s in next_statuses %}
+        <form method="post" action="{{ url_for('admin.order_status', order_id=order.id) }}">{{ csrf }}<input type="hidden" name="status" value="{{ s }}">
+          <button class="btn {{ 'btn-primary' if loop.first else 'btn-outline-primary' }} w-100">{{ 'Accept order' if s == 'accepted' else ('Mark ' ~ status_labels[s]) }}</button></form>
+      {% endfor %}
+      </div>
+    </div>
+    {% if order.fulfilment_type == 'delivery' %}
+    <div class="card-soft p-4 mb-3">
+      <h2 class="h6 fw-bold">Delivery person</h2>
+      <form method="post" action="{{ url_for('admin.order_assign', order_id=order.id) }}" class="row g-2">{{ csrf }}
+        <div class="col-6"><input class="form-control form-control-sm" name="rider_name" placeholder="Name" required value="{{ order.delivery_assignment.rider_name if order.delivery_assignment else '' }}"></div>
+        <div class="col-6"><input class="form-control form-control-sm" name="rider_phone" placeholder="Phone" required value="{{ order.delivery_assignment.rider_phone if order.delivery_assignment else '' }}"></div>
+        <div class="col-12"><button class="btn btn-sm btn-success">{{ 'Update' if order.delivery_assignment else 'Assign' }}</button></div>
+      </form>
+    </div>
+    {% endif %}
+    <div class="card-soft p-4 mb-3 border-danger">
+      <h2 class="h6 fw-bold text-danger">{{ 'Reject' if order.status == 'placed' else 'Cancel' }} order</h2>
+      <form method="post" action="{{ url_for('admin.order_cancel', order_id=order.id) }}" data-confirm="Cancel {{ order.order_number }}? Prepaid amounts are refunded to the customer's wallet and used stock is returned." data-danger="1">{{ csrf }}
+        <select class="form-select form-select-sm mb-2" onchange="if(this.value)this.form.reason.value=this.value"><option value="">Quick reason…</option><option>Item out of stock</option><option>Outside delivery hours</option><option>Customer requested cancellation</option><option>Kitchen overloaded</option></select>
+        <input class="form-control form-control-sm mb-2" name="reason" required maxlength="255" placeholder="Reason (shown to customer)">
+        <button class="btn btn-sm btn-danger">{{ 'Reject' if order.status == 'placed' else 'Cancel' }} order</button>
+      </form>
+    </div>
+    {% elif order.status == 'cancelled' %}
+    <div class="alert alert-danger rounded-4">Cancelled by {{ order.cancelled_by }} on {{ order.cancelled_at|dt }}: {{ order.cancel_reason }}</div>
+    {% endif %}
+    {% if order.delivery_assignment %}
+    <div class="card-soft p-3 small"><strong>Delivery record:</strong> {{ order.delivery_assignment.rider_name }} ({{ order.delivery_assignment.rider_phone }}) · {{ order.delivery_assignment.status }}<br>
+      Assigned {{ order.delivery_assignment.assigned_at|dt }} · Picked up {{ order.delivery_assignment.picked_up_at|dt }} · Delivered {{ order.delivery_assignment.delivered_at|dt }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

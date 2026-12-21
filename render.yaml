@@ -1,0 +1,44 @@
+# Render Blueprint - creates the web service and a PostgreSQL database.
+# Render dashboard -> New -> Blueprint -> pick this repository.
+services:
+  - type: web
+    name: dynamic-tiffin-centre
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app -c gunicorn.conf.py
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.2
+      - key: APP_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: PAYMENT_MODE
+        value: demo          # simulated payments, clearly labelled; no real gateway is configured
+      - key: AUTO_SEED
+        value: "0"
+      - key: WEB_CONCURRENCY
+        value: "2"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tiffin-db
+          property: connectionString
+      # Staff accounts: Render asks for these values when the Blueprint is created (never commit them).
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: KITCHEN_EMAIL
+        sync: false
+      - key: KITCHEN_PASSWORD
+        sync: false
+
+databases:
+  - name: tiffin-db
+    plan: free
+    region: singapore
+    databaseName: tiffin
+    user: tiffin

@@ -1,0 +1,34 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import status_badge, pay_badge, pager %}
+{% block title %}Orders · Admin{% endblock %}
+{% block page_title %}Order management{% endblock %}
+{% block content %}
+<form class="card-soft p-3 mb-3 row g-2 align-items-end" method="get">
+  <div class="col-md-3"><label class="form-label small mb-1">Search</label><input class="form-control form-control-sm" name="q" value="{{ args.get('q','') }}" placeholder="Order #, name, phone"></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Status</label><select class="form-select form-select-sm" name="status"><option value="">All</option>{% for k, v in statuses.items() %}<option value="{{ k }}" {{ 'selected' if args.get('status') == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-2"><label class="form-label small mb-1">Payment</label><select class="form-select form-select-sm" name="payment"><option value="">All</option>{% for k, v in payment_statuses.items() %}<option value="{{ k }}" {{ 'selected' if args.get('payment') == k }}>{{ v }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-1"><label class="form-label small mb-1">Type</label><select class="form-select form-select-sm" name="type"><option value="">All</option>{% for k in ['delivery','takeaway','subscription'] %}<option value="{{ k }}" {{ 'selected' if args.get('type') == k }}>{{ k|title }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-1"><label class="form-label small mb-1">From</label><input type="date" class="form-control form-control-sm" name="date_from" value="{{ args.get('date_from','') }}"></div>
+  <div class="col-6 col-md-1"><label class="form-label small mb-1">To</label><input type="date" class="form-control form-control-sm" name="date_to" value="{{ args.get('date_to','') }}"></div>
+  <div class="col-6 col-md-2 d-flex gap-1"><button class="btn btn-sm btn-success flex-fill">Filter</button><a href="{{ url_for('admin.orders') }}" class="btn btn-sm btn-light">Reset</a></div>
+</form>
+<div class="table-card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Order ID</th><th>Customer</th><th>Order date</th><th>Items</th><th>Total</th><th>Payment</th><th>Delivery</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for o in pagination.items %}
+  <tr onclick="location.href='{{ url_for('admin.order_detail', order_id=o.id) }}'" style="cursor:pointer">
+    <td class="fw-600 order-no">{{ o.order_number }}</td>
+    <td>{{ o.customer_name }}<div class="small text-muted">{{ o.phone }}</div></td>
+    <td class="small">{{ o.created_at|dt('%d %b %Y, %I:%M %p') }}<div class="text-muted">for {{ o.scheduled_date.strftime('%d %b') }} · {{ o.time_slot }}</div></td>
+    <td class="small" style="max-width:220px">{{ o.items|map(attribute='name')|join(', ')|truncate(60) }}</td>
+    <td class="fw-600">{{ o.total|inr }}</td>
+    <td>{{ pay_badge(o) }}<div class="small text-muted">{{ o.payment_method_label }}</div></td>
+    <td>{{ 'Subscription' if o.is_subscription else o.fulfilment_type|title }}</td>
+    <td>{{ status_badge(o) }}</td>
+  </tr>
+  {% else %}<tr><td colspan="8" class="text-center text-muted py-4">No orders match.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+<div class="small text-muted mt-2">{{ pagination.total }} orders</div>
+{{ pager(pagination, 'admin.orders', args) }}
+{% endblock %}

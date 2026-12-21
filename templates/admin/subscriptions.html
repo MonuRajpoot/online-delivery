@@ -1,0 +1,49 @@
+{% extends "admin/base.html" %}
+{% block title %}Subscriptions · Admin{% endblock %}
+{% block page_title %}Subscription management{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<div class="card-soft p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div><strong>Today's subscription meals:</strong> {{ todays_meals|length }} total · {{ todays_meals|selectattr('status', 'equalto', 'scheduled')|list|length }} waiting to be sent to the kitchen</div>
+  <form method="post" action="{{ url_for('admin.subscription_generate') }}" class="d-flex gap-2">{{ csrf }}
+    <select name="day" class="form-select form-select-sm"><option value="today">Today</option><option value="tomorrow">Tomorrow</option></select>
+    <button class="btn btn-sm btn-success text-nowrap"><i class="fa-solid fa-calendar-plus me-1"></i>Generate kitchen orders</button></form>
+</div>
+
+<h2 class="h6 fw-bold">Plans (prices are editable; existing subscribers keep what they paid)</h2>
+<div class="table-card mb-4"><div class="table-responsive"><table class="table table-sm align-middle">
+  <thead><tr><th>Name</th><th>Description</th><th>Days</th><th>Meals/day</th><th>Price ₹</th><th>Default meal</th><th>Active</th><th></th></tr></thead>
+  <tbody>
+  {% for p in plans + [none] %}{% set fid = 'plan' ~ (p.id if p else 'new') %}
+  <tr class="{{ 'table-light' if not p }}">
+    <td><input form="{{ fid }}" class="form-control form-control-sm" name="name" value="{{ p.name if p else '' }}" placeholder="{{ 'New plan name' if not p }}" required></td>
+    <td><input form="{{ fid }}" class="form-control form-control-sm" name="description" value="{{ p.description or '' if p else '' }}"></td>
+    <td><input form="{{ fid }}" class="form-control form-control-sm" type="number" min="1" max="366" name="duration_days" value="{{ p.duration_days if p else 7 }}" style="width:70px"></td>
+    <td><select form="{{ fid }}" class="form-select form-select-sm" name="meals_per_day"><option value="1" {{ 'selected' if p and p.meals_per_day == 1 }}>1</option><option value="2" {{ 'selected' if p and p.meals_per_day == 2 }}>2</option></select></td>
+    <td><input form="{{ fid }}" class="form-control form-control-sm" type="number" min="0" step="0.01" name="price" value="{{ p.price if p else '' }}" style="width:100px" required></td>
+    <td><select form="{{ fid }}" class="form-select form-select-sm" name="default_package_id">{% for pk in packages %}<option value="{{ pk.id }}" {{ 'selected' if p and p.default_package_id == pk.id }}>{{ pk.name }}</option>{% endfor %}</select></td>
+    <td><input form="{{ fid }}" class="form-check-input" type="checkbox" name="is_active" {{ 'checked' if not p or p.is_active }}></td>
+    <td><form method="post" action="{{ url_for('admin.plan_save') }}" id="{{ fid }}">{{ csrf }}{% if p %}<input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="sort_order" value="{{ p.sort_order }}">{% endif %}<button class="btn btn-sm {{ 'btn-success' if p else 'btn-primary' }}">{{ 'Save' if p else 'Add' }}</button></form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+
+<div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h6 fw-bold mb-0">Subscriptions</h2>
+  <div class="btn-group btn-group-sm">{% for k in [none,'active','paused','completed','cancelled'] %}<a class="btn {{ 'btn-success' if status == k else 'btn-light' }}" href="{{ url_for('admin.subscriptions_list', status=k) if k else url_for('admin.subscriptions_list') }}">{{ (k or 'all')|title }}</a>{% endfor %}</div></div>
+<div class="table-card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>#</th><th>Customer</th><th>Plan</th><th>Period</th><th>Remaining</th><th>Paid</th><th>Payment</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for s in rows %}
+  <tr><td><a href="{{ url_for('admin.subscription_detail', sub_id=s.id) }}">{{ s.id }}</a></td><td>{{ s.user.name }}</td><td>{{ s.plan_name }}<div class="small text-muted">{{ s.meal_type_label }}</div></td>
+    <td class="small">{{ s.start_date.strftime('%d %b') }} – {{ s.end_date.strftime('%d %b %Y') }}</td><td>{{ s.remaining_meals }}/{{ s.total_meals }}</td><td>{{ s.price_paid|inr }}</td>
+    <td><span class="pay-badge pay-{{ s.payment_status }}">{{ s.payment_status.replace('_',' ') }}</span></td>
+    <td><span class="status {{ 'status-delivered' if s.status == 'active' else ('status-accepted' if s.status == 'paused' else 'status-cancelled' if s.status == 'cancelled' else 'status-placed') }}">{{ s.status }}</span></td>
+    <td class="text-nowrap">
+      {% if s.status == 'active' %}<form method="post" action="{{ url_for('admin.subscription_action', sub_id=s.id, action='pause') }}" class="d-inline">{{ csrf }}<button class="btn btn-sm btn-light">Pause</button></form>{% endif %}
+      {% if s.status == 'paused' %}<form method="post" action="{{ url_for('admin.subscription_action', sub_id=s.id, action='resume') }}" class="d-inline">{{ csrf }}<button class="btn btn-sm btn-success">Resume</button></form>{% endif %}
+      {% if s.payment_status == 'pending' %}<form method="post" action="{{ url_for('admin.subscription_action', sub_id=s.id, action='mark-paid') }}" class="d-inline">{{ csrf }}<button class="btn btn-sm btn-outline-success">Cash received</button></form>{% endif %}
+      {% if s.status in ['active','paused'] %}<form method="post" action="{{ url_for('admin.subscription_action', sub_id=s.id, action='cancel') }}" class="d-inline" data-confirm="Cancel subscription #{{ s.id }}? Prepaid remaining meals are refunded as wallet credits." data-danger="1">{{ csrf }}<button class="btn btn-sm btn-light text-danger">Cancel</button></form>{% endif %}
+    </td></tr>
+  {% else %}<tr><td colspan="9" class="text-center text-muted py-4">No subscriptions.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

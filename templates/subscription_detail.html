@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ sub.plan_name }} · Subscription{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<div class="container py-4">
+  <a href="{{ url_for('customer.subscriptions') }}" class="small"><i class="fa-solid fa-arrow-left"></i> Subscriptions</a>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 mb-3">
+    <div><h1 class="h3 fw-bold mb-0">{{ sub.plan_name }}</h1><div class="small text-muted">#{{ sub.id }} · {{ sub.meal_type_label }} · {{ sub.delivery_address }}</div></div>
+    <span class="status {{ 'status-delivered' if sub.status == 'active' else ('status-accepted' if sub.status == 'paused' else 'status-cancelled' if sub.status == 'cancelled' else 'status-placed') }} fs-6">{{ sub.status|title }}</span>
+  </div>
+
+  {% if sub.payment_status in ['awaiting_payment','failed'] and sub.status in ['active','paused'] %}
+  <div class="demo-ribbon p-3 mb-3"><div class="fw-600 mb-2">Payment {{ 'pending' if sub.payment_status == 'awaiting_payment' else 'failed' }} - meals are generated only after payment is completed or switched to cash.</div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if pending_payment %}<a class="btn btn-success btn-sm" href="{{ url_for('payments.demo_payment', payment_id=pending_payment.id) }}">Complete demo payment</a>{% endif %}
+      {% if sub.payment_status == 'failed' %}<form method="post" action="{{ url_for('customer.subscription_action', sub_id=sub.id, action='retry-payment') }}">{{ csrf }}<input type="hidden" name="payment_method" value="upi_demo"><button class="btn btn-success btn-sm">Retry UPI (demo)</button></form>{% endif %}
+      <form method="post" action="{{ url_for('customer.subscription_action', sub_id=sub.id, action='retry-payment') }}">{{ csrf }}<input type="hidden" name="payment_method" value="cod"><button class="btn btn-outline-success btn-sm">Pay cash instead</button></form>
+    </div></div>
+  {% endif %}
+
+  <div class="row g-3 mb-3">
+    {% for label, value in [('Remaining meals', sub.remaining_meals), ('Delivered / in progress', sub.consumed_meals), ('Skipped (carried forward)', sub.skipped_meals), ('Valid until', sub.end_date.strftime('%d %b %Y'))] %}
+    <div class="col-6 col-md-3"><div class="stat-card"><div class="label">{{ label }}</div><div class="value">{{ value }}</div></div></div>
+    {% endfor %}
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 mb-4">
+    {% if sub.status == 'active' %}
+    <form method="post" action="{{ url_for('customer.subscription_action', sub_id=sub.id, action='pause') }}" data-confirm="Pause all upcoming meals? You can resume anytime and missed days are added to the end.">{{ csrf }}<button class="btn btn-outline-primary"><i class="fa-solid fa-pause me-1"></i>Pause</button></form>
+    {% elif sub.status == 'paused' %}
+    <form method="post" action="{{ url_for('customer.subscription_action', sub_id=sub.id, action='resume') }}">{{ csrf }}<button class="btn btn-success"><i class="fa-solid fa-play me-1"></i>Resume</button></form>
+    {% endif %}
+    {% if sub.status in ['active','paused'] %}
+    <form method="post" action="{{ url_for('customer.subscription_action', sub_id=sub.id, action='cancel') }}" data-confirm="Cancel this subscription? Prepaid remaining meals are refunded to your wallet as credits." data-danger="1">{{ csrf }}<button class="btn btn-outline-danger">Cancel subscription</button></form>
+    {% endif %}
+    <form method="post" action="{{ url_for('customer.subscription_action', sub_id=sub.id, action='renew') }}" data-confirm="Create a new {{ sub.plan_name }} starting after this one ends (pay cash on first delivery)?">{{ csrf }}<button class="btn btn-soft"><i class="fa-solid fa-rotate me-1"></i>Renew</button></form>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card-soft p-3 p-md-4">
+        <h2 class="h5 fw-bold">Meal calendar</h2>
+        <div class="small mb-2 d-flex flex-wrap gap-2"><span class="m m-scheduled px-2 rounded">Scheduled</span><span class="m m-delivered px-2 rounded">Ordered/Delivered</span><span class="m m-paused px-2 rounded">Paused</span><span class="m m-skipped px-2 rounded">Skipped</span></div>
+        <div class="cal">
+          {% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<div class="h">{{ d }}</div>{% endfor %}
+          {% for week in weeks %}{% for day, meals in week %}
+          <div class="d {{ 'out' if not meals }} {{ 'today' if day == today }}">
+            <span class="num">{{ day.day }}</span>
+            {% for m in meals %}<span class="m m-{{ m.status }}" title="{{ m.meal_type|title }}: {{ m.status }}{% if m.package %} · {{ m.package.name }}{% endif %}">{{ 'L' if m.meal_type == 'lunch' else 'D' }} · {{ m.package.name.split(' ')[0] if m.package else '' }}</span>{% endfor %}
+          </div>
+          {% endfor %}{% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-5" id="upcoming">
+      <div class="card-soft p-3 p-md-4">
+        <h2 class="h5 fw-bold">Upcoming meals</h2>
+        <p class="small text-muted">Customise or skip meals up to the day before.</p>
+        {% if not upcoming %}<div class="empty py-3"><p class="mb-0">No upcoming meals.</p></div>{% endif %}
+        {% for m in upcoming %}
+        <div class="border rounded-3 p-2 mb-2 bg-white">
+          <div class="d-flex justify-content-between align-items-center">
+            <div><span class="fw-600">{{ m.meal_date.strftime('%a %d %b') }}</span> · {{ m.meal_type|title }} <span class="m m-{{ m.status }} px-2 rounded small">{{ m.status }}</span></div>
+            {% if sub.status == 'active' %}
+              {% if m.status == 'scheduled' %}
+              <form method="post" action="{{ url_for('customer.subscription_meal', sub_id=sub.id, meal_id=m.id) }}">{{ csrf }}<input type="hidden" name="action" value="skip"><button class="btn btn-sm btn-link text-danger">Skip</button></form>
+              {% elif m.status == 'skipped' %}
+              <form method="post" action="{{ url_for('customer.subscription_meal', sub_id=sub.id, meal_id=m.id) }}">{{ csrf }}<input type="hidden" name="action" value="unskip"><button class="btn btn-sm btn-link">Undo skip</button></form>
+              {% endif %}
+            {% endif %}
+          </div>
+          {% if m.status in ['scheduled','paused'] %}
+          <form method="post" action="{{ url_for('customer.subscription_meal', sub_id=sub.id, meal_id=m.id) }}" class="d-flex gap-2 mt-1">
+            {{ csrf }}<input type="hidden" name="action" value="update">
+            <select name="package_id" class="form-select form-select-sm">{% for p in packages %}<option value="{{ p.id }}" {{ 'selected' if m.package_id == p.id }}>{{ p.name }}</option>{% endfor %}</select>
+            <input name="notes" class="form-control form-control-sm" placeholder="Note" value="{{ m.notes or '' }}" maxlength="255">
+            <button class="btn btn-sm btn-success">Save</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="card-soft p-3 mt-3 small">
+        <div class="d-flex justify-content-between"><span class="text-muted">Price paid</span><span class="fw-600">{{ sub.price_paid|inr }}{% if sub.discount > 0 %} <span class="text-green">(saved {{ sub.discount|inr }})</span>{% endif %}</span></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Payment</span><span>{{ sub.payment_method.replace('_', ' ')|upper }} · {{ sub.payment_status.replace('_', ' ') }}</span></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Slots</span><span>{{ sub.lunch_slot|slot if sub.lunch_slot }} {{ sub.dinner_slot|slot if sub.dinner_slot }}</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% block title %}Feedback · Admin{% endblock %}
+{% block page_title %}Customer feedback{% endblock %}
+{% block content %}
+<div class="stat-card mb-3 d-inline-block"><div class="label">Average rating ({{ rows|length }} reviews)</div><div class="value text-warning">{{ '%.1f'|format(avg) }} ★</div></div>
+{% for r in rows %}
+<div class="card-soft p-3 mb-2">
+  <div class="d-flex justify-content-between flex-wrap"><div><span class="text-warning">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span> <strong>{{ r.user.name }}</strong>{% if r.order %} · <a href="{{ url_for('admin.order_detail', order_id=r.order_id) }}">{{ r.order.order_number }}</a>{% else %} · general feedback{% endif %}</div><span class="small text-muted">{{ r.created_at|dt }}</span></div>
+  <div class="my-1">{{ r.comment }}</div>
+  <form method="post" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ r.id }}">
+    <input class="form-control form-control-sm" name="reply" value="{{ r.admin_reply or '' }}" placeholder="Write a reply (visible to the customer)" maxlength="1000"><button class="btn btn-sm btn-success">Reply</button></form>
+</div>
+{% else %}<div class="empty card-soft"><p class="mb-0">No feedback yet.</p></div>{% endfor %}
+{% endblock %}

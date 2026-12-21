@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 460" role="img" aria-label="Stacked steel tiffin box with Indian homestyle food">
+  <defs>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#9aa3ab"/><stop offset=".25" stop-color="#eef1f3"/><stop offset=".5" stop-color="#c3c9ce"/><stop offset=".8" stop-color="#f6f8f9"/><stop offset="1" stop-color="#8d969e"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7d868e"/><stop offset=".5" stop-color="#dfe4e8"/><stop offset="1" stop-color="#7d868e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFD9B5"/><stop offset="1" stop-color="#FFD9B5" stop-opacity="0"/></radialGradient>
+    <radialGradient id="dal" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#FFD25E"/><stop offset="1" stop-color="#E8A317"/></radialGradient>
+    <radialGradient id="sabzi" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#F59E3B"/><stop offset="1" stop-color="#C2621A"/></radialGradient>
+  </defs>
+  <circle cx="260" cy="240" r="220" fill="url(#glow)"/>
+  <ellipse cx="250" cy="420" rx="170" ry="22" fill="#5a3a1a" opacity=".15"/>
+  <!-- handle -->
+  <path d="M150 120 C150 30, 350 30, 350 120" fill="none" stroke="url(#rim)" stroke-width="16" stroke-linecap="round"/>
+  <rect x="138" y="110" width="24" height="300" rx="10" fill="url(#rim)"/>
+  <rect x="338" y="110" width="24" height="300" rx="10" fill="url(#rim)"/>
+  <!-- lid -->
+  <ellipse cx="250" cy="130" rx="110" ry="22" fill="url(#rim)"/>
+  <rect x="140" y="130" width="220" height="24" fill="url(#steel)"/>
+  <ellipse cx="250" cy="122" rx="40" ry="9" fill="#cfd5da"/>
+  <!-- tier 1 -->
+  <rect x="140" y="160" width="220" height="74" rx="8" fill="url(#steel)"/>
+  <rect x="140" y="228" width="220" height="8" fill="url(#rim)"/>
+  <!-- tier 2 -->
+  <rect x="140" y="240" width="220" height="74" rx="8" fill="url(#steel)"/>
+  <rect x="140" y="308" width="220" height="8" fill="url(#rim)"/>
+  <!-- tier 3 -->
+  <rect x="140" y="320" width="220" height="80" rx="10" fill="url(#steel)"/>
+  <!-- open bowls in front -->
+  <g transform="translate(330 330)">
+    <ellipse cx="60" cy="58" rx="74" ry="14" fill="#5a3a1a" opacity=".15"/>
+    <path d="M0 20 Q60 100 120 20 Z" fill="url(#steel)"/>
+    <ellipse cx="60" cy="20" rx="60" ry="14" fill="url(#rim)"/>
+    <ellipse cx="60" cy="22" rx="54" ry="11" fill="url(#dal)"/>
+    <circle cx="45" cy="20" r="3" fill="#7a9c3b"/><circle cx="70" cy="24" r="2.5" fill="#7a9c3b"/><circle cx="60" cy="18" r="2" fill="#b0461b"/>
+  </g>
+  <g transform="translate(40 340)">
+    <ellipse cx="60" cy="54" rx="72" ry="13" fill="#5a3a1a" opacity=".15"/>
+    <path d="M0 18 Q60 94 120 18 Z" fill="url(#steel)"/>
+    <ellipse cx="60" cy="18" rx="60" ry="14" fill="url(#rim)"/>
+    <ellipse cx="60" cy="20" rx="54" ry="11" fill="url(#sabzi)"/>
+    <circle cx="40" cy="18" r="6" fill="#F3D27A"/><circle cx="62" cy="22" r="7" fill="#F3D27A"/><circle cx="80" cy="16" r="5" fill="#F3D27A"/><circle cx="52" cy="14" r="2.5" fill="#3f8a3a"/>
+  </g>
+  <!-- rotis -->
+  <g transform="translate(30 250)">
+    <ellipse cx="62" cy="40" rx="62" ry="18" fill="#D9A15A"/>
+    <ellipse cx="62" cy="32" rx="62" ry="18" fill="#E9BB78"/>
+    <ellipse cx="62" cy="24" rx="62" ry="18" fill="#F2CD8F"/>
+    <circle cx="40" cy="22" r="4" fill="#C98A3F" opacity=".7"/><circle cx="72" cy="28" r="5" fill="#C98A3F" opacity=".6"/><circle cx="88" cy="18" r="3" fill="#C98A3F" opacity=".6"/>
+  </g>
+  <!-- steam -->
+  <g stroke="#ffffff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9">
+    <path d="M370 300 c-10 -15 10 -25 0 -40"/><path d="M395 300 c-10 -15 10 -25 0 -40"/><path d="M420 300 c-10 -15 10 -25 0 -40"/>
+  </g>
+  <!-- leaves -->
+  <path d="M440 120 q30 -30 60 0 q-30 30 -60 0z" fill="#3B8F5E"/>
+  <path d="M60 150 q25 -28 55 -4 q-28 26 -55 4z" fill="#4FA56F"/>
+  <circle cx="470" cy="210" r="8" fill="#EE6C1F"/><circle cx="90" cy="215" r="6" fill="#F59E0B"/>
+</svg>

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Subscriptions · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <span class="eyebrow">Meal subscriptions</span>
+  <h1 class="h2 fw-bold">Daily meals, sorted.</h1>
+  <p class="text-muted">Pick a plan, choose lunch, dinner or both, and customise each day's meal. Pause, skip or resume anytime - skipped meals are added to the end of your plan.</p>
+
+  {% if mine %}
+  <h2 class="h5 fw-bold mt-4">My subscriptions</h2>
+  <div class="row g-3 mb-4">
+    {% for s in mine %}
+    <div class="col-md-6">
+      <a href="{{ url_for('customer.subscription_detail', sub_id=s.id) }}" class="card-soft p-3 d-block text-reset lift">
+        <div class="d-flex justify-content-between"><span class="fw-bold">{{ s.plan_name }}</span>
+          <span class="status {{ 'status-delivered' if s.status == 'active' else ('status-accepted' if s.status == 'paused' else 'status-cancelled' if s.status == 'cancelled' else 'status-placed') }}">{{ s.status|title }}</span></div>
+        <div class="small text-muted">{{ s.meal_type_label }} · {{ s.start_date.strftime('%d %b') }} – {{ s.end_date.strftime('%d %b %Y') }}</div>
+        <div class="small mt-1"><strong>{{ s.remaining_meals }}</strong> meals remaining of {{ s.total_meals }}</div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <h2 class="h5 fw-bold mt-4">Plans</h2>
+  <div class="row g-3">
+    {% for p in plans %}
+    <div class="col-sm-6 col-lg-3">
+      <div class="card-soft p-4 h-100 d-flex flex-column lift {{ 'border-warning border-2' if loop.index == 3 }}">
+        {% if loop.index == 3 %}<span class="badge text-bg-warning align-self-start mb-2">Best value</span>{% endif %}
+        <h3 class="h5 fw-bold">{{ p.name }}</h3>
+        <p class="small text-muted">{{ p.description }}</p>
+        <div class="price price-lg">{{ p.price|inr }}</div>
+        <ul class="small list-unstyled my-3">
+          <li><i class="fa-solid fa-check text-green me-2"></i>{{ p.duration_days }} days · {{ p.total_meals }} meals</li>
+          <li><i class="fa-solid fa-check text-green me-2"></i>{{ p.per_meal|inr }} per meal</li>
+          <li><i class="fa-solid fa-check text-green me-2"></i>{{ 'Lunch + dinner' if p.meals_per_day == 2 else 'Lunch or dinner' }}</li>
+          <li><i class="fa-solid fa-check text-green me-2"></i>Pause, skip &amp; customise</li>
+        </ul>
+        <a href="{{ url_for('customer.new_subscription', plan_id=p.id) }}" class="btn btn-primary mt-auto">Subscribe</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small text-muted mt-3"><i class="fa-solid fa-circle-info me-1"></i>No automatic recurring charges. Renew manually when your plan ends.</p>
+</div>
+{% endblock %}

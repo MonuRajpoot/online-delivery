@@ -1,0 +1,30 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ sp.name if sp else 'New special' }} · Admin{% endblock %}
+{% block page_title %}{{ 'Edit special' if sp else 'New daily special' }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin.specials') }}" class="small"><i class="fa-solid fa-arrow-left"></i> Specials</a>
+<form method="post" enctype="multipart/form-data" class="row g-3 mt-1">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="col-lg-8"><div class="card-soft p-4"><div class="row g-3">
+    <div class="col-md-8"><label class="form-label">Name</label><input class="form-control" name="name" required value="{{ sp.name if sp else '' }}"></div>
+    <div class="col-md-4"><label class="form-label">Price ₹</label><input class="form-control" type="number" min="0" step="0.01" name="price" required value="{{ sp.price if sp else '' }}"></div>
+    <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2">{{ sp.description or '' if sp else '' }}</textarea></div>
+    <div class="col-md-4"><label class="form-label">Est. cost per plate ₹</label><input class="form-control" type="number" min="0" step="0.01" name="variable_cost" value="{{ sp.variable_cost if sp else '0' }}"></div>
+    <div class="col-md-4"><label class="form-label">Prep time (min)</label><input class="form-control" type="number" min="0" name="prep_time_minutes" value="{{ sp.prep_time_minutes if sp else 20 }}"></div>
+    <div class="col-md-4 pt-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_veg" id="sv" {{ 'checked' if not sp or sp.is_veg }}><label class="form-check-label" for="sv">Vegetarian</label></div>
+      <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_available" id="sa" {{ 'checked' if not sp or sp.is_available }}><label class="form-check-label" for="sa">Available</label></div></div>
+    {% set mode = 'date' if sp and sp.special_date else 'weekly' %}
+    <div class="col-12"><label class="form-label">Schedule</label>
+      <div class="d-flex flex-wrap gap-3 align-items-center">
+        <div class="form-check"><input class="form-check-input" type="radio" name="schedule" value="weekly" id="sw" {{ 'checked' if mode == 'weekly' }}><label class="form-check-label" for="sw">Every week on</label></div>
+        <select class="form-select w-auto" name="day_of_week">{% for d in day_names %}<option value="{{ loop.index0 }}" {{ 'selected' if sp and sp.day_of_week == loop.index0 }}>{{ d }}</option>{% endfor %}</select>
+        <div class="form-check"><input class="form-check-input" type="radio" name="schedule" value="date" id="sd" {{ 'checked' if mode == 'date' }}><label class="form-check-label" for="sd">Only on date</label></div>
+        <input class="form-control w-auto" type="date" name="special_date" min="{{ today.isoformat() }}" value="{{ sp.special_date.isoformat() if sp and sp.special_date else '' }}">
+      </div></div>
+  </div></div></div>
+  <div class="col-lg-4"><div class="card-soft p-4 mb-3"><h2 class="h6 fw-bold">Image</h2>
+    <img src="{{ url_for('static', filename=(sp.image if sp and sp.image else 'images/placeholder.svg')) }}" class="rounded-3 mb-2 w-100" alt="">
+    <input class="form-control" type="file" name="image" accept=".png,.jpg,.jpeg,.webp"></div>
+    <button class="btn btn-primary btn-lg w-100">Save special</button></div>
+</form>
+{% endblock %}

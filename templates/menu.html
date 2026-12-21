@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import food_card, img %}
+{% block title %}Menu · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="container pb-4">
+  <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-3">
+    <div><span class="eyebrow"><i class="fa-regular fa-calendar"></i>Today's menu · {{ today.strftime('%A, %d %b') }}</span><h1 class="mb-1">Explore the menu</h1>
+      <p>Everything is cooked fresh today. Add single items, or build a complete tiffin.</p></div>
+    <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-primary"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Build a tiffin instead</a>
+  </div>
+
+  <div class="cat-pills mb-3" role="tablist" aria-label="Filter by category">
+    <button type="button" class="cat-pill {{ 'active' if not args.get('category') }}" data-cat="">All</button>
+    {% for c in categories %}<button type="button" class="cat-pill {{ 'active' if args.get('category') == c.slug }}" data-cat="{{ c.slug }}"><i class="fa-solid {{ c.icon or 'fa-utensils' }} me-1 opacity-75"></i>{{ c.name }}</button>{% endfor %}
+  </div>
+
+  <form id="menuFilters" class="card-soft p-3 mb-4 sticky-lg-filters" method="get" action="{{ url_for('customer.menu') }}">
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label small mb-1" for="q">Search</label>
+        <div class="input-group"><span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input id="q" name="q" class="form-control" placeholder="Search dal, paneer, rice…" value="{{ args.get('q','') }}" autocomplete="off"></div>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Category</label>
+        <select name="category" class="form-select"><option value="">All</option>
+          {% for c in categories %}<option value="{{ c.slug }}" {{ 'selected' if args.get('category') == c.slug }}>{{ c.name }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Diet</label>
+        <select name="diet" class="form-select"><option value="">Any</option><option value="veg" {{ 'selected' if args.get('diet') == 'veg' }}>Vegetarian</option><option value="nonveg" {{ 'selected' if args.get('diet') == 'nonveg' }}>Non-vegetarian</option></select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Max price (₹)</label>
+        <input type="number" name="max_price" min="0" step="1" class="form-control" value="{{ args.get('max_price','') }}" placeholder="Any">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-1">Sort by</label>
+        <select name="sort" class="form-select">{% for k, v in sorts.items() %}<option value="{{ k }}" {{ 'selected' if args.get('sort','popular') == k }}>{{ v }}</option>{% endfor %}</select>
+      </div>
+      <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
+        <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" role="switch" id="avail" name="available" value="1" {{ 'checked' if args.get('available') }}><label class="form-check-label small" for="avail">Available items only</label></div>
+        <input type="number" name="min_price" min="0" class="d-none" value="{{ args.get('min_price','') }}">
+        <noscript><button class="btn btn-sm btn-success">Apply</button></noscript>
+        <span class="small text-muted ms-auto" id="resultCount">{{ items|length }} items</span>
+        <a href="{{ url_for('customer.menu') }}" class="small">Reset</a>
+      </div>
+    </div>
+  </form>
+
+  <div class="position-relative">
+    <div id="menuLoading" class="menu-progress d-none" role="status" aria-label="Loading"></div>
+    <div class="row g-3 g-lg-4" id="menuGrid">
+      {% for item in items %}<div class="col-6 col-md-4 col-lg-3">{{ food_card(item, today) }}</div>{% endfor %}
+    </div>
+  </div>
+  <div id="menuEmpty" class="empty {{ '' if not items else 'd-none' }}"><div class="big">🔍</div><h3 class="h5 text-body">Nothing matches those filters</h3><p>Try another category or clear the search.</p><a href="{{ url_for('customer.menu') }}" class="btn btn-soft">Clear filters</a></div>
+
+  <section class="mt-5" id="packages">
+    <div class="d-flex justify-content-between align-items-end mb-3"><div><span class="eyebrow">Value combos</span><h2 class="section-title mb-0">Meal packages</h2></div><a href="{{ url_for('customer.packages') }}" class="fw-600 text-nowrap">All packages <i class="fa-solid fa-arrow-right"></i></a></div>
+    <div class="row g-3 g-lg-4">
+      {% for p in packages %}
+      <div class="col-sm-6 col-lg-3">
+        <div class="card food-card lift">
+          <div class="thumb">{{ img(p.image, p.name) }}{% if p.tagline %}<span class="tag">{{ p.tagline }}</span>{% endif %}{% if p.savings > 0 %}<span class="tag tag-right text-green">Save {{ p.savings|inr }}</span>{% endif %}</div>
+          <div class="body">
+            <h3 class="title">{{ p.name }}</h3><p class="desc">{{ p.summary }}</p>
+            <div class="foot d-flex justify-content-between align-items-center">
+              <div><span class="price">{{ p.price|inr }}</span> {% if p.savings > 0 %}<span class="strike">{{ p.component_value|inr }}</span>{% endif %}</div>
+              <button class="btn btn-primary btn-sm" data-add-lines='[{"kind":"package","package_id":{{ p.id }},"quantity":1}]' {{ 'disabled' if not p.is_orderable(today) }}><i class="fa-solid fa-plus"></i> Add</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/menu.js') }}"></script>{% endblock %}

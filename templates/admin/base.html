@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+{% block body %}
+{% set ep = request.endpoint or '' %}
+{% set groups = [
+  ('Overview', [('admin.dashboard','fa-gauge','Dashboard','admin.dashboard'), ('admin.reports','fa-file-csv','Reports','admin.report')]),
+  ('Operations', [('admin.orders','fa-receipt','Orders','admin.order'), ('admin.subscriptions_list','fa-calendar-check','Subscriptions','admin.subscription'), ('admin.zones','fa-map-location-dot','Delivery zones','admin.zones'), ('kitchen.dashboard','fa-fire-burner','Kitchen board','kitchen.')]),
+  ('Menu', [('admin.food_list','fa-utensils','Food items','admin.food'), ('admin.categories','fa-layer-group','Categories','admin.categor'), ('admin.packages','fa-box','Meal packages','admin.package'), ('admin.specials','fa-star','Daily specials','admin.special')]),
+  ('Stock & money', [('admin.inventory_list','fa-warehouse','Inventory','admin.inventory'), ('admin.costing','fa-calculator','Food costing','admin.costing'), ('admin.finance','fa-chart-line','Profit & cash flow','admin.finance'), ('admin.expenses','fa-money-bill-wave','Expenses','admin.expense')]),
+  ('Customers', [('admin.customers','fa-users','Customers','admin.customer'), ('admin.coupons','fa-ticket','Offers & coupons','admin.coupon'), ('admin.reviews','fa-comments','Feedback','admin.reviews')]),
+] %}
+{% set ns = namespace(group='Admin') %}
+{% for g, links in groups %}{% for endpoint, icon, label, match in links %}{% if ep.startswith(match) %}{% set ns.group = g %}{% endif %}{% endfor %}{% endfor %}
+<div class="admin-shell">
+  <aside class="admin-sidebar p-3" aria-label="Admin navigation">
+    <a class="brand-logo mb-3 px-2 pt-1" href="{{ url_for('admin.dashboard') }}"><span class="mark"><i class="fa-solid fa-bowl-food"></i></span><span>Tiffin Admin<small>DYNAMIC TIFFIN CENTRE</small></span></a>
+    <nav>
+    {% for g, links in groups %}
+      <div class="group">{{ g }}</div>
+      {% for endpoint, icon, label, match in links %}
+      <a class="nav-link {{ 'active' if ep.startswith(match) }}" href="{{ url_for(endpoint) }}" {% if ep.startswith(match) %}aria-current="page"{% endif %}><i class="fa-solid {{ icon }}"></i>{{ label }}</a>
+      {% endfor %}
+    {% endfor %}
+      <div class="group">Site</div>
+      <a class="nav-link" href="{{ url_for('customer.index') }}" target="_blank" rel="noopener"><i class="fa-solid fa-store"></i>View storefront <i class="fa-solid fa-arrow-up-right-from-square ms-auto small opacity-50"></i></a>
+    </nav>
+    <div class="sidebar-user mt-4">
+      <span class="avatar">{{ current_user.first_name[:1]|upper }}</span>
+      <div class="small lh-sm text-truncate"><div class="text-white fw-600 text-truncate">{{ current_user.name }}</div><div class="text-truncate" style="font-size:.72rem">{{ current_user.email }}</div></div>
+    </div>
+  </aside>
+  <div class="sidebar-backdrop"></div>
+  <div class="admin-main">
+    <header class="admin-topbar px-3 px-lg-4 py-2 d-flex align-items-center gap-2">
+      <button class="btn btn-light btn-icon d-lg-none" data-sidebar-toggle aria-label="Open menu"><i class="fa-solid fa-bars"></i></button>
+      <div class="min-w-0 lh-sm">
+        <div class="crumb">{{ ns.group }}</div>
+        <div class="title text-truncate">{% block page_title %}{% endblock %}</div>
+      </div>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <span class="small text-muted d-none d-xl-inline me-1"><i class="fa-regular fa-calendar me-1"></i>{{ today.strftime('%a, %d %b %Y') }}</span>
+        <a class="btn btn-light btn-sm d-none d-md-inline-flex align-items-center gap-1" href="{{ url_for('kitchen.dashboard') }}"><i class="fa-solid fa-fire-burner text-brand"></i>Kitchen</a>
+        <a class="icon-btn" href="{{ url_for('customer.notifications') }}" aria-label="Notifications"><i class="fa-regular fa-bell"></i><span class="badge-dot {{ 'hidden' if not unread_count }}" data-notif-count>{{ unread_count }}</span></a>
+        <div class="dropdown">
+          <button class="icon-btn avatar-btn" data-bs-toggle="dropdown" aria-label="Account menu">{{ current_user.first_name[:1]|upper }}</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li class="px-3 py-2"><div class="fw-600">{{ current_user.name }}</div><div class="small text-muted">{{ current_user.email }}</div></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('customer.index') }}" target="_blank" rel="noopener"><i class="fa-solid fa-store me-2"></i>View storefront</a></li>
+            <li><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dropdown-item text-danger"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Log out</button></form></li>
+          </ul>
+        </div>
+      </div>
+    </header>
+    {% with flash_class='px-3 px-lg-4 pt-3' %}{% include "partials/flashes.html" %}{% endwith %}
+    <main class="p-3 p-lg-4">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Subscribe · {{ plan.name }}{% endblock %}
+{% block content %}
+{% set f = form %}
+<div class="container py-4" style="max-width:820px">
+  <a href="{{ url_for('customer.subscriptions') }}" class="small"><i class="fa-solid fa-arrow-left"></i> All plans</a>
+  <h1 class="h3 fw-bold mt-2">{{ plan.name }}</h1>
+  <p class="text-muted">{{ plan.description }} · <strong>{{ plan.price|inr }}</strong> for {{ plan.total_meals }} meals ({{ plan.per_meal|inr }}/meal)</p>
+  {% if not current_user.addresses %}
+  <div class="alert alert-warning rounded-4 border-0">Add a delivery address first.
+    <form method="post" action="{{ url_for('customer.add_address') }}" class="row g-2 mt-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ request.path }}">
+      <div class="col-md-6"><input class="form-control" name="line1" placeholder="Flat / PG, street, sector" required></div>
+      <div class="col-md-3"><input class="form-control" name="pincode" placeholder="Pincode" required></div>
+      <div class="col-md-3"><button class="btn btn-success w-100">Save address</button></div>
+    </form>
+  </div>
+  {% endif %}
+  <form method="post" class="card-soft p-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-6"><label class="form-label" for="start_date">Start date</label>
+        <input type="date" class="form-control" id="start_date" name="start_date" min="{{ min_start.isoformat() }}" max="{{ max_start.isoformat() }}" value="{{ f.get('start_date', min_start.isoformat()) }}" required></div>
+      <div class="col-md-6"><label class="form-label">Meals</label>
+        {% if plan.meals_per_day == 2 %}
+          <div class="form-control bg-light">Lunch + Dinner (2 meals/day)</div><input type="hidden" name="meal_type" value="both">
+        {% else %}
+          {% set mt = f.get('meal_type', 'lunch') %}
+          <div class="btn-group w-100">
+            <input type="radio" class="btn-check" name="meal_type" id="mtL" value="lunch" {{ 'checked' if mt == 'lunch' }}><label class="btn btn-outline-success" for="mtL">Lunch</label>
+            <input type="radio" class="btn-check" name="meal_type" id="mtD" value="dinner" {{ 'checked' if mt == 'dinner' }}><label class="btn btn-outline-success" for="mtD">Dinner</label>
+          </div>
+        {% endif %}
+      </div>
+      <div class="col-md-6" id="lunchWrap"><label class="form-label" for="lunch_slot">Lunch time slot</label>
+        <select class="form-select" id="lunch_slot" name="lunch_slot">{% for k, v in lunch_slots %}<option value="{{ k }}" {{ 'selected' if f.get('lunch_slot') == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="col-md-6" id="dinnerWrap"><label class="form-label" for="dinner_slot">Dinner time slot</label>
+        <select class="form-select" id="dinner_slot" name="dinner_slot">{% for k, v in dinner_slots %}<option value="{{ k }}" {{ 'selected' if f.get('dinner_slot') == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label">Delivery address</label>
+        {% for a in current_user.addresses %}
+        <label class="d-flex gap-2 p-2 border rounded-3 bg-white mb-2"><input class="form-check-input" type="radio" name="address_id" value="{{ a.id }}" {{ 'checked' if (f.get('address_id') == a.id|string) or (not f.get('address_id') and a.is_default) }}>
+          <span><span class="fw-600">{{ a.label }}</span> · <span class="small text-muted">{{ a.one_line }}</span></span></label>
+        {% endfor %}
+      </div>
+      <div class="col-12"><label class="form-label">Default meal (you can change any day later)</label>
+        <div class="row g-2">
+        {% for p in packages %}
+          <div class="col-sm-6"><label class="d-flex gap-2 p-2 border rounded-3 bg-white h-100"><input class="form-check-input" type="radio" name="package_id" value="{{ p.id }}" {{ 'checked' if (f.get('package_id') == p.id|string) or (not f.get('package_id') and p.id == plan.default_package_id) }}>
+            <span><span class="fw-600">{{ p.name }}</span><br><span class="small text-muted">{{ p.summary }}</span></span></label></div>
+        {% endfor %}
+        </div>
+        {% if plan.default_package %}<div class="form-text">This plan includes any meal priced up to {{ plan.default_package.price|inr }}.</div>{% endif %}
+      </div>
+      <div class="col-md-6"><label class="form-label" for="coupon_code">Coupon (optional)</label><input class="form-control text-uppercase" id="coupon_code" name="coupon_code" value="{{ f.get('coupon_code','') }}" placeholder="e.g. SUB200"></div>
+      <div class="col-md-6"><label class="form-label" for="payment_method">Payment</label>
+        <select class="form-select" id="payment_method" name="payment_method">
+          <option value="cod">Cash on first delivery</option>
+          {% if demo_enabled %}<option value="upi_demo" {{ 'selected' if f.get('payment_method') == 'upi_demo' }}>UPI (DEMO - simulated)</option><option value="online_demo" {{ 'selected' if f.get('payment_method') == 'online_demo' }}>Card / Net banking (DEMO - simulated)</option>{% endif %}
+          <option value="wallet" {{ 'disabled' if current_user.wallet_balance < plan.price }}>Wallet credits ({{ current_user.wallet_balance|inr }})</option>
+        </select></div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-4 flex-wrap gap-2">
+      <div><span class="text-muted small">Plan price</span><div class="price price-lg">{{ plan.price|inr }}</div><span class="small text-muted">Coupon discount is applied on the server.</span></div>
+      <button class="btn btn-primary btn-lg" {{ 'disabled' if not current_user.addresses }}>Confirm subscription</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const both = {{ 'true' if plan.meals_per_day == 2 else 'false' }};
+  function upd() {
+    const mt = both ? "both" : (document.querySelector('[name="meal_type"]:checked') || {}).value;
+    document.getElementById("lunchWrap").classList.toggle("d-none", !(mt === "lunch" || mt === "both"));
+    document.getElementById("dinnerWrap").classList.toggle("d-none", !(mt === "dinner" || mt === "both"));
+  }
+  document.querySelectorAll('[name="meal_type"]').forEach((r) => r.addEventListener("change", upd));
+  upd();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Checkout · {{ business_name }}{% endblock %}
+{% block content %}
+{% set f = form %}
+{% set addr = current_user.default_address %}
+<div class="container py-4">
+  <h1 class="h2 fw-bold mb-3">Checkout</h1>
+  <form method="post" id="checkoutForm" class="row g-4" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-lg-7">
+      <div class="card-soft p-3 p-md-4 mb-3">
+        <h2 class="h5 fw-bold mb-3"><span class="badge rounded-pill text-bg-warning me-2">1</span>Contact</h2>
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label" for="customer_name">Name</label><input class="form-control" id="customer_name" name="customer_name" required maxlength="120" value="{{ f.get('customer_name', current_user.name) }}"></div>
+          <div class="col-md-6"><label class="form-label" for="phone">Mobile number</label><input class="form-control" id="phone" name="phone" required inputmode="numeric" maxlength="13" value="{{ f.get('phone', current_user.phone or '') }}" placeholder="10-digit mobile"></div>
+        </div>
+      </div>
+
+      <div class="card-soft p-3 p-md-4 mb-3">
+        <h2 class="h5 fw-bold mb-3"><span class="badge rounded-pill text-bg-warning me-2">2</span>Delivery or takeaway</h2>
+        {% set ft = f.get('fulfilment_type', cart.fulfilment_type) %}
+        <div class="btn-group w-100 mb-3">
+          <input type="radio" class="btn-check" name="fulfilment_type" id="ftD" value="delivery" {{ 'checked' if ft == 'delivery' }}><label class="btn btn-outline-success" for="ftD"><i class="fa-solid fa-motorcycle me-1"></i>Home delivery</label>
+          <input type="radio" class="btn-check" name="fulfilment_type" id="ftT" value="takeaway" {{ 'checked' if ft == 'takeaway' }}><label class="btn btn-outline-success" for="ftT"><i class="fa-solid fa-store me-1"></i>Takeaway</label>
+        </div>
+        <div id="deliveryFields" class="{{ 'd-none' if ft == 'takeaway' }}">
+          {% if current_user.addresses %}
+          <div class="vstack gap-2 mb-2">
+            {% for a in current_user.addresses %}
+            <label class="d-flex gap-2 p-2 border rounded-3 bg-white align-items-start">
+              <input class="form-check-input mt-1" type="radio" name="address_id" value="{{ a.id }}" data-pincode="{{ a.pincode }}" {{ 'checked' if (f.get('address_id') == a.id|string) or (not f.get('address_id') and a.is_default) }}>
+              <span><span class="fw-600">{{ a.label }}</span> · {{ a.recipient_name }}<br><span class="small text-muted">{{ a.one_line }}</span></span>
+            </label>
+            {% endfor %}
+            <label class="d-flex gap-2 p-2 border rounded-3 bg-white"><input class="form-check-input" type="radio" name="address_id" value="new" {{ 'checked' if f.get('address_id') == 'new' }}><span class="fw-600">+ Use a new address</span></label>
+          </div>
+          {% else %}<input type="hidden" name="address_id" value="new">{% endif %}
+          <div id="newAddress" class="row g-2 {{ 'd-none' if current_user.addresses and f.get('address_id') != 'new' }}">
+            <div class="col-12"><label class="form-label small mb-1" for="address_line">Delivery address</label><input class="form-control" id="address_line" name="address_line" maxlength="255" value="{{ f.get('address_line','') }}" placeholder="Flat / PG / house, street, sector"></div>
+            <div class="col-md-6"><label class="form-label small mb-1" for="landmark">Landmark</label><input class="form-control" id="landmark" name="landmark" maxlength="120" value="{{ f.get('landmark','') }}"></div>
+            <div class="col-md-6"><label class="form-label small mb-1" for="pincode">Pincode</label><input class="form-control" id="pincode" name="pincode" inputmode="numeric" maxlength="6" value="{{ f.get('pincode','') }}" placeholder="e.g. 122001"></div>
+            <div class="col-12 d-flex gap-3 align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" name="save_address" id="save_address" checked><label class="form-check-label small" for="save_address">Save this address as</label></div><input class="form-control form-control-sm" style="max-width:140px" name="address_label" value="Home"></div>
+          </div>
+          <div class="small mt-2" id="zoneInfo"></div>
+          <details class="small mt-2"><summary class="text-muted">Where do we deliver?</summary>
+            <ul class="mb-0">{% for z in zones %}<li>{{ z.name }}: {{ z.pincode_list|join(', ') }} · {{ z.delivery_charge|inr }} (free above {{ z.free_delivery_above|inr }})</li>{% endfor %}</ul></details>
+        </div>
+        <div id="takeawayInfo" class="small text-muted {{ 'd-none' if ft != 'takeaway' }}"><i class="fa-solid fa-store me-1"></i>Pick up from our kitchen in Sector 15, Gurugram (sample address). We'll notify you when it's ready.</div>
+      </div>
+
+      <div class="card-soft p-3 p-md-4 mb-3">
+        <h2 class="h5 fw-bold mb-3"><span class="badge rounded-pill text-bg-warning me-2">3</span>Date &amp; time slot</h2>
+        <div class="row g-3">
+          <div class="col-md-5"><label class="form-label" for="scheduled_date">Date</label><input type="date" class="form-control" id="scheduled_date" name="scheduled_date" min="{{ today.isoformat() }}" max="{{ max_day.isoformat() }}" value="{{ f.get('scheduled_date', default_day.isoformat()) }}" required></div>
+          <div class="col-md-7"><label class="form-label" for="time_slot">Time slot</label>
+            <select class="form-select" id="time_slot" name="time_slot" required>{% set ts = f.get('time_slot', default_slot) %}
+              {% for k, v in time_slots %}<option value="{{ k }}" {{ 'selected' if ts == k }}>{{ v }}</option>{% endfor %}</select>
+            <div class="form-text">Slots must be at least 30 minutes away.</div></div>
+          <div class="col-12"><label class="form-label" for="notes">Notes for the kitchen</label><textarea class="form-control" id="notes" name="notes" rows="2" maxlength="500" placeholder="Less spicy, less oil…">{{ f.get('notes', cart.notes or '') }}</textarea></div>
+        </div>
+      </div>
+
+      <div class="card-soft p-3 p-md-4">
+        <h2 class="h5 fw-bold mb-3"><span class="badge rounded-pill text-bg-warning me-2">4</span>Payment</h2>
+        {% set pm = f.get('payment_method', 'cod') %}
+        <div class="vstack gap-2">
+          <label class="d-flex gap-2 p-3 border rounded-3 bg-white"><input class="form-check-input" type="radio" name="payment_method" value="cod" {{ 'checked' if pm == 'cod' }}><span><span class="fw-600"><i class="fa-solid fa-money-bill-wave text-green me-1"></i>Cash on Delivery / at pickup</span><br><span class="small text-muted">Pay when you receive your tiffin.</span></span></label>
+          {% if demo_enabled %}
+          <label class="d-flex gap-2 p-3 border rounded-3 bg-white"><input class="form-check-input" type="radio" name="payment_method" value="upi_demo" {{ 'checked' if pm == 'upi_demo' }}><span><span class="fw-600"><i class="fa-solid fa-mobile-screen text-brand me-1"></i>UPI</span> <span class="badge text-bg-warning">DEMO</span><br><span class="small text-muted">Simulated payment - no money is charged.</span></span></label>
+          <label class="d-flex gap-2 p-3 border rounded-3 bg-white"><input class="form-check-input" type="radio" name="payment_method" value="online_demo" {{ 'checked' if pm == 'online_demo' }}><span><span class="fw-600"><i class="fa-regular fa-credit-card text-brand me-1"></i>Card / Net banking</span> <span class="badge text-bg-warning">DEMO</span><br><span class="small text-muted">Simulated payment - no money is charged.</span></span></label>
+          {% endif %}
+          <label class="d-flex gap-2 p-3 border rounded-3 bg-white {{ 'opacity-50' if current_user.wallet_balance <= 0 }}"><input class="form-check-input" type="radio" name="payment_method" value="wallet" {{ 'checked' if pm == 'wallet' }} {{ 'disabled' if current_user.wallet_balance <= 0 }}><span><span class="fw-600"><i class="fa-solid fa-wallet text-green me-1"></i>Wallet credits</span><br><span class="small text-muted">Balance: {{ current_user.wallet_balance|inr }} (demo credits ledger)</span></span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card-soft p-3 p-md-4 builder-summary">
+        <h2 class="h5 fw-bold">Order summary</h2>
+        {% for l in q.lines %}
+        <div class="summary-line"><span>{{ l.quantity }} × {{ l.name }}{% if l.show_portion %} <span class="small text-muted">({{ l.portion }})</span>{% endif %}</span><span>{{ l.line_total|inr }}</span></div>
+        {% endfor %}
+        {% for e in q.errors %}<div class="small text-danger">{{ e.error }}</div>{% endfor %}
+        <hr>
+        <div class="summary-line"><span>Item total</span><span id="cSubtotal">{{ q.subtotal|inr }}</span></div>
+        <div class="summary-line text-green"><span>Discount {% if cart.coupon_code %}({{ cart.coupon_code }}){% endif %}</span><span id="cDiscount">−{{ q.discount|inr }}</span></div>
+        <div class="summary-line"><span>Delivery <span class="small text-muted" id="cEst"></span></span><span id="cDelivery">{{ q.delivery_charge|inr }}</span></div>
+        <div class="summary-line fs-5 fw-bold"><span>Total</span><span id="cTotal">{{ q.total|inr }}</span></div>
+        <div class="small text-danger" id="cError">{{ q.delivery_error or q.coupon_error or '' }}</div>
+        <input type="hidden" name="coupon_code" value="{{ cart.coupon_code or '' }}">
+        <button class="btn btn-primary btn-lg w-100 mt-3" type="submit" data-loading="Placing order…"><i class="fa-solid fa-lock me-2"></i>Place order</button>
+        <p class="small text-muted mt-2 mb-0">Final amount is calculated on our server. By placing the order you agree to our prototype terms.</p>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/checkout.js') }}"></script>{% endblock %}

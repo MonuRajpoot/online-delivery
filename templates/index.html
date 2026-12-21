@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import food_card, img, veg %}
+{% block content %}
+<section class="hero">
+  <div class="container py-5">
+    <div class="row align-items-center g-5">
+      {% set from_price = packages|map(attribute='price')|min if packages else none %}
+      <div class="col-lg-6">
+        <span class="hero-badge reveal"><span class="dot"><i class="fa-solid fa-location-dot"></i></span>Now serving Gurugram · Delivery &amp; takeaway</span>
+        <h1 class="mt-3 mb-3 reveal" style="--d:60ms">Your Favourite Food, <span class="hl">Your Budget</span>, Your Way!</h1>
+        <p class="lead mb-4 reveal" style="--d:120ms">Build your own tiffin with fresh homemade meals. Choose your favourite dishes, control your budget, and enjoy delicious food delivered to your doorstep.</p>
+        <div class="d-flex flex-wrap gap-2 mb-4 reveal" style="--d:180ms">
+          <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-primary btn-lg px-4"><i class="fa-solid fa-wand-magic-sparkles me-2"></i>Build Your Tiffin</a>
+          <a href="{{ url_for('customer.menu') }}" class="btn btn-outline-success btn-lg px-4">Explore Today's Menu <i class="fa-solid fa-arrow-right ms-1 small"></i></a>
+        </div>
+        <div class="trust reveal" style="--d:240ms">
+          {% if from_price %}<span><i class="fa-solid fa-circle-check"></i> Meals from {{ from_price|inr }}</span>{% endif %}
+          <span><i class="fa-solid fa-circle-check"></i> Pick every item</span>
+          <span><i class="fa-solid fa-circle-check"></i> Small, Regular or Large</span>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="hero-art text-center reveal" style="--d:150ms">
+          <img src="{{ url_for('static', filename='images/hero.svg') }}" alt="Steel tiffin box with roti, dal and sabzi">
+          <div class="float-chip d-none d-sm-flex" style="top:8%;left:2%"><span class="e">🫓</span><span>4 Rotis<small>from ₹20</small></span></div>
+          <div class="float-chip d-none d-sm-flex" style="top:40%;right:0;animation-delay:1.2s"><span class="e">🍲</span><span>Dal Tadka<small>₹25 · Regular</small></span></div>
+          <div class="float-chip d-none d-sm-flex" style="bottom:6%;left:10%;animation-delay:2.4s"><span class="e">💰</span><span>Full tiffin<small>within ₹70</small></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if specials_today %}
+{% set sp = specials_today[0] %}
+<section class="container mt-4">
+  <div class="special-banner row g-0 shadow">
+    <div class="col-md-5">{{ img(sp.image, sp.name) }}</div>
+    <div class="col-md-7 p-4 p-lg-5 d-flex flex-column justify-content-center">
+      <span class="pill align-self-start mb-2"><i class="fa-solid fa-star me-1"></i>Today's Special · {{ today.strftime('%A') }}</span>
+      <h2 class="display-6 fw-bold mb-2">{{ sp.name }}</h2>
+      <p class="opacity-75 mb-3">{{ sp.description }}</p>
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <span class="fs-2 fw-bold brand-font">{{ sp.price|inr }}</span>
+        <button class="btn btn-light btn-lg px-4 text-success" data-add-lines='[{"kind":"special","special_id":{{ sp.id }},"quantity":1}]'><i class="fa-solid fa-plus me-1"></i>Add to cart</button>
+        <a class="text-white text-decoration-underline small" href="{{ url_for('customer.specials') }}">See this week's specials</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="container">
+    <div class="text-center mb-5"><span class="eyebrow">How it works</span><h2 class="section-title">Your tiffin in 3 simple steps</h2>
+      <p class="section-sub mx-auto">No fixed thalis. You decide what goes in, how much, and how much you spend.</p></div>
+    <div class="row g-4">
+      {% for icon, t, d in [('fa-list-check','Pick your items','Choose rotis, dal, sabzi, rice and extras – in the portion you want.'),('fa-wallet','Set your budget','Tell us ₹50, ₹70 or ₹100 and we suggest combos that fit.'),('fa-motorcycle','Delivered hot','Pick a time slot. Takeaway or doorstep delivery in Gurugram.')] %}
+      <div class="col-md-4"><div class="card-soft p-4 h-100 lift position-relative"><span class="step-num">0{{ loop.index }}</span><div class="step-icon mb-3"><i class="fa-solid {{ icon }}"></i></div><h3 class="h5 fw-bold">{{ t }}</h3><p class="text-muted mb-0">{{ d }}</p></div></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="pb-5">
+  <div class="container">
+    <div class="card-soft p-4 p-lg-5 bg-green-soft border-0">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-5">
+          <span class="eyebrow text-green">Budget meal builder</span>
+          <h2 class="section-title">What's your budget today?</h2>
+          <p class="text-muted">Tap an amount and we'll build tiffins that never cross it.</p>
+          <div class="d-flex flex-wrap gap-2">
+            {% for b in [50, 70, 100, 150] %}<a class="chip" href="{{ url_for('customer.build_tiffin', budget=b) }}">₹{{ b }}</a>{% endfor %}
+            <a class="chip" href="{{ url_for('customer.build_tiffin') }}#budget">Custom</a>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="row g-3">
+            {% for p in packages %}
+            <div class="col-sm-6">
+              <a href="{{ url_for('customer.packages') }}" class="card-soft p-3 h-100 lift d-block text-reset">
+                <div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-bold">{{ p.name }}</span><span class="price fs-5">{{ p.price|inr }}</span></div>
+                <div class="small text-muted mt-1">{{ p.summary }}</div>
+                {% if p.savings > 0 %}<span class="badge rounded-pill save-pill mt-2">Save {{ p.savings|inr }}</span>{% endif %}
+              </a>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pb-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-3">
+      <div><span class="eyebrow">Customer favourites</span><h2 class="section-title mb-0">Most loved items</h2></div>
+      <a href="{{ url_for('customer.menu') }}" class="fw-600">Full menu <i class="fa-solid fa-arrow-right"></i></a>
+    </div>
+    <div class="row g-3">
+      {% for item in popular %}<div class="col-6 col-md-4 col-lg-3">{{ food_card(item, today) }}</div>{% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="pb-5">
+  <div class="container">
+    <div class="text-center mb-4"><span class="eyebrow">Subscriptions</span><h2 class="section-title">Never think about lunch again</h2></div>
+    <div class="row g-3">
+      {% set best = plans|sort(attribute='per_meal')|first if plans else none %}
+      {% for pl in plans %}
+      <div class="col-sm-6 col-lg-3">
+        <div class="card-soft p-4 h-100 lift d-flex flex-column position-relative {{ 'border-2' if best and pl.id == best.id }}" {% if best and pl.id == best.id %}style="border-color:var(--brand)"{% endif %}>
+          {% if best and pl.id == best.id %}<span class="badge rounded-pill position-absolute top-0 start-50 translate-middle px-3 py-2" style="background:var(--grad-brand)">Lowest per meal</span>{% endif %}
+          <h3 class="h6 fw-bold">{{ pl.name }}</h3>
+          <div class="price price-lg">{{ pl.price|inr }}</div>
+          <div class="small text-muted mb-3">{{ pl.total_meals }} meals · <span class="fw-600 text-green">{{ pl.per_meal|inr }}/meal</span></div>
+          <a href="{{ url_for('customer.subscriptions') }}" class="btn {{ 'btn-primary' if best and pl.id == best.id else 'btn-soft' }} mt-auto">View plan</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if reviews %}
+<section class="pb-4">
+  <div class="container">
+    <div class="text-center mb-4"><span class="eyebrow">Reviews</span><h2 class="section-title">What our customers say</h2><p class="small text-muted">Sample reviews included with the demo data.</p></div>
+    <div class="row g-3">
+      {% for r in reviews %}
+      <div class="col-md-4"><div class="card-soft p-4 h-100 lift d-flex flex-column">
+        <div class="text-warning mb-2 small">{% for i in range(r.rating) %}<i class="fa-solid fa-star"></i>{% endfor %}{% for i in range(5 - r.rating) %}<i class="fa-regular fa-star"></i>{% endfor %}</div>
+        <p class="mb-3 flex-fill" style="font-size:1.02rem">“{{ r.comment }}”</p>
+        <div class="d-flex align-items-center gap-2"><span class="avatar" style="width:34px;height:34px;font-size:.85rem">{{ r.user.first_name[:1] }}</span><div class="small fw-600">{{ r.user.first_name }}</div></div>
+      </div></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

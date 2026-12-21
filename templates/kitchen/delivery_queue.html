@@ -1,0 +1,40 @@
+{% extends "kitchen/base.html" %}
+{% from "partials/macros.html" import status_badge, pay_badge %}
+{% block title %}Dispatch queue · Kitchen{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<h1 class="h3 fw-bold">Delivery &amp; pickup queue</h1>
+<p class="text-muted small">Assign a delivery person, send out, and record completion. Tracking is status-based (no GPS).</p>
+<div class="row g-3">
+  {% for o in orders %}
+  <div class="col-md-6 col-xl-4">
+    <div class="k-card st-{{ o.status }}">
+      <div class="d-flex justify-content-between"><div class="fw-bold">{{ o.order_number }}</div>{{ status_badge(o) }}</div>
+      <div class="small">{{ o.customer_name }} · {{ o.phone }}</div>
+      <div class="small text-muted mb-2">{% if o.fulfilment_type == 'delivery' %}<i class="fa-solid fa-location-dot me-1"></i>{{ o.address_line }}{% if o.landmark %}, {{ o.landmark }}{% endif %} - {{ o.pincode }}{% else %}<i class="fa-solid fa-store me-1"></i>Takeaway{% endif %}</div>
+      <div class="small mb-2">{{ o.slot_label }} · {{ o.total|inr }} · {{ pay_badge(o) }}</div>
+      {% if o.fulfilment_type == 'delivery' %}
+      <form method="post" action="{{ url_for('kitchen.assign', order_id=o.id) }}" class="row g-1 mb-2">{{ csrf }}
+        <div class="col-5"><input class="form-control form-control-sm" name="rider_name" placeholder="Rider name" value="{{ o.delivery_assignment.rider_name if o.delivery_assignment else '' }}" required></div>
+        <div class="col-4"><input class="form-control form-control-sm" name="rider_phone" placeholder="Phone" value="{{ o.delivery_assignment.rider_phone if o.delivery_assignment else '' }}" required></div>
+        <div class="col-3"><button class="btn btn-sm btn-outline-success w-100">{{ 'Update' if o.delivery_assignment else 'Assign' }}</button></div>
+      </form>
+      {% endif %}
+      <div class="d-grid gap-1">
+        {% for s in next_for(o) if s != 'cancelled' %}
+        <form method="post" action="{{ url_for('kitchen.update_status', order_id=o.id) }}">{{ csrf }}<input type="hidden" name="status" value="{{ s }}">
+          <button class="btn btn-success w-100">{{ 'Mark Delivered' if s == 'delivered' and o.fulfilment_type == 'delivery' else labels.get(s, s) }}</button></form>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="empty card-soft"><div class="big">🛵</div><p class="mb-0">Nothing waiting for dispatch.</p></div></div>
+  {% endfor %}
+</div>
+<h2 class="h5 fw-bold mt-4">Completed today</h2>
+<div class="table-card"><div class="table-responsive"><table class="table"><thead><tr><th>Order</th><th>Customer</th><th>Type</th><th>Rider</th><th>Completed</th></tr></thead><tbody>
+  {% for o in done %}<tr><td>{{ o.order_number }}</td><td>{{ o.customer_name }}</td><td>{{ o.fulfilment_type|title }}</td><td>{{ o.delivery_assignment.rider_name if o.delivery_assignment else '—' }}</td><td>{{ o.delivered_at|dt('%I:%M %p') }}</td></tr>
+  {% else %}<tr><td colspan="5" class="text-center text-muted">None yet today.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

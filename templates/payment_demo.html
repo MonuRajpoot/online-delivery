@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Demo payment · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width:560px">
+  <div class="demo-ribbon p-3 mb-3 small fw-600"><i class="fa-solid fa-flask me-2"></i>DEMO PAYMENT GATEWAY - this is a simulation. No real payment gateway is configured and <u>no money will be charged</u>.</div>
+  <div class="card-soft p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h1 class="h4 fw-bold mb-0">{{ 'UPI payment' if payment.method == 'upi_demo' else 'Online payment' }} <span class="badge text-bg-warning">DEMO</span></h1>
+      <span class="price price-lg">{{ payment.amount|inr }}</span>
+    </div>
+    <p class="text-muted small">For {% if payment.order %}order <strong>{{ payment.order.order_number }}</strong>{% else %}subscription <strong>#{{ payment.subscription_id }} · {{ payment.subscription.plan_name }}</strong>{% endif %}.</p>
+    {% if payment.status == 'awaiting_payment' %}
+      {% if payment.method == 'upi_demo' %}
+      <div class="text-center my-3"><div class="d-inline-grid p-3 border rounded-4 bg-white" style="place-items:center;width:180px;height:180px"><i class="fa-solid fa-qrcode" style="font-size:120px;color:#ccc"></i></div>
+      <div class="small text-muted mt-2">Placeholder QR - not a real UPI code.</div></div>
+      {% endif %}
+      <p class="small">Choose what the simulated gateway should return:</p>
+      <div class="d-grid gap-2">
+        <form method="post" action="{{ url_for('payments.simulate', payment_id=payment.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="outcome" value="success">
+          <button class="btn btn-success btn-lg w-100"><i class="fa-solid fa-circle-check me-2"></i>Simulate successful payment</button></form>
+        <form method="post" action="{{ url_for('payments.simulate', payment_id=payment.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="outcome" value="failure">
+          <button class="btn btn-outline-danger w-100">Simulate failed payment</button></form>
+      </div>
+    {% else %}
+      <div class="alert alert-info rounded-4 border-0 mb-0">This payment has already been processed (status: {{ payment.status.replace('_', ' ') }}).</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

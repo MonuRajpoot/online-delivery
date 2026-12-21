@@ -1,0 +1,45 @@
+{% extends "admin/base.html" %}
+{% block title %}Offers &amp; coupons · Admin{% endblock %}
+{% block page_title %}Offers &amp; coupons{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+{% set c = edit %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="table-card"><div class="table-responsive"><table class="table table-hover">
+      <thead><tr><th>Code</th><th>Discount</th><th>Rules</th><th>Validity</th><th>Used</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for x in coupons %}{% set expired = x.expires_at and x.expires_at < today %}
+      <tr><td><div class="fw-bold text-brand">{{ x.code }}</div><div class="small text-muted">{{ x.description }}</div></td>
+        <td>{{ x.label }}{% if x.max_discount %}<div class="small text-muted">max {{ x.max_discount|inr }}</div>{% endif %}</td>
+        <td class="small">{% if x.min_order_value > 0 %}Min {{ x.min_order_value|inr }}<br>{% endif %}{{ x.applies_to|title }}{% if x.new_customers_only %}<br>New customers{% endif %}<br>{{ x.per_user_limit }}/customer</td>
+        <td class="small">{{ x.valid_from.strftime('%d %b %y') if x.valid_from else 'Now' }} → {{ x.expires_at.strftime('%d %b %y') if x.expires_at else 'No expiry' }}{% if expired %}<br><span class="badge text-bg-secondary">Expired</span>{% endif %}</td>
+        <td>{{ x.used_count }}{% if x.max_uses %}/{{ x.max_uses }}{% endif %}</td>
+        <td><form method="post" action="{{ url_for('admin.coupon_toggle', cid=x.id) }}">{{ csrf }}<button class="btn btn-sm {{ 'btn-success' if x.is_active else 'btn-outline-secondary' }}">{{ 'Active' if x.is_active else 'Inactive' }}</button></form></td>
+        <td><a class="btn btn-sm btn-light" href="{{ url_for('admin.coupons', edit=x.id) }}"><i class="fa-solid fa-pen"></i></a></td></tr>
+      {% endfor %}</tbody>
+    </table></div></div>
+  </div>
+  <div class="col-lg-4">
+    <form method="post" class="card-soft p-4">{{ csrf }}{% if c %}<input type="hidden" name="id" value="{{ c.id }}">{% endif %}
+      <h2 class="h6 fw-bold">{{ 'Edit ' ~ c.code if c else 'Create coupon' }}</h2>
+      <label class="form-label small">Code</label><input class="form-control form-control-sm mb-2 text-uppercase" name="code" required value="{{ c.code if c else '' }}">
+      <label class="form-label small">Description</label><input class="form-control form-control-sm mb-2" name="description" value="{{ c.description or '' if c else '' }}">
+      <div class="row g-2 mb-2">
+        <div class="col-6"><label class="form-label small">Type</label><select class="form-select form-select-sm" name="discount_type"><option value="percent" {{ 'selected' if c and c.discount_type == 'percent' }}>Percentage %</option><option value="fixed" {{ 'selected' if c and c.discount_type == 'fixed' }}>Fixed ₹</option></select></div>
+        <div class="col-6"><label class="form-label small">Value</label><input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="value" required value="{{ c.value if c else '' }}"></div>
+        <div class="col-6"><label class="form-label small">Min order ₹</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="min_order_value" value="{{ c.min_order_value if c else '0' }}"></div>
+        <div class="col-6"><label class="form-label small">Max discount ₹</label><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="max_discount" value="{{ c.max_discount if c and c.max_discount is not none else '' }}"></div>
+        <div class="col-6"><label class="form-label small">Valid from</label><input class="form-control form-control-sm" type="date" name="valid_from" value="{{ c.valid_from.isoformat() if c and c.valid_from else '' }}"></div>
+        <div class="col-6"><label class="form-label small">Expiry date</label><input class="form-control form-control-sm" type="date" name="expires_at" value="{{ c.expires_at.isoformat() if c and c.expires_at else '' }}"></div>
+        <div class="col-6"><label class="form-label small">Max total uses</label><input class="form-control form-control-sm" type="number" min="1" name="max_uses" value="{{ c.max_uses if c and c.max_uses else '' }}"></div>
+        <div class="col-6"><label class="form-label small">Uses / customer</label><input class="form-control form-control-sm" type="number" min="1" name="per_user_limit" value="{{ c.per_user_limit if c else 1 }}"></div>
+        <div class="col-12"><label class="form-label small">Applies to</label><select class="form-select form-select-sm" name="applies_to">{% for k, l in [('orders','Regular orders'),('subscriptions','Subscriptions'),('all','Everything')] %}<option value="{{ k }}" {{ 'selected' if c and c.applies_to == k }}>{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="form-check"><input class="form-check-input" type="checkbox" name="new_customers_only" id="nc" {{ 'checked' if c and c.new_customers_only }}><label class="form-check-label small" for="nc">New customers only (first order)</label></div>
+      <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="is_active" id="ia" {{ 'checked' if not c or c.is_active }}><label class="form-check-label small" for="ia">Active</label></div>
+      <button class="btn btn-primary btn-sm">{{ 'Save changes' if c else 'Create coupon' }}</button>{% if c %} <a href="{{ url_for('admin.coupons') }}" class="btn btn-sm btn-light">Cancel</a>{% endif %}
+      <p class="small text-muted mt-2 mb-0">All coupon rules are validated on the server at checkout.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}

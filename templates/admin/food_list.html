@@ -1,0 +1,39 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import img, veg %}
+{% block title %}Food items · Admin{% endblock %}
+{% block page_title %}Food management{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+  <form class="d-flex gap-2" method="get">
+    <input class="form-control form-control-sm" name="q" value="{{ term }}" placeholder="Search items">
+    <select class="form-select form-select-sm" name="category" onchange="this.form.submit()"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if cat == c.id }}>{{ c.name }}</option>{% endfor %}</select>
+    <button class="btn btn-sm btn-light"><i class="fa-solid fa-magnifying-glass"></i></button>
+  </form>
+  <a href="{{ url_for('admin.food_form') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i>Add food item</a>
+</div>
+<div class="table-card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Item</th><th>Category</th><th>Price</th><th>Portions</th><th>Var. cost</th><th>Margin</th><th>Sold</th><th>Available</th><th></th></tr></thead>
+  <tbody>
+  {% for i in items %}
+  <tr>
+    <td><div class="d-flex align-items-center gap-2">{{ img(i.image, i.name, 'rounded-3')|replace('<img', '<img style="width:44px;height:44px;object-fit:cover"') }}<div><div class="fw-600 d-flex align-items-center gap-1">{{ veg(i.is_veg) }} {{ i.name }}</div><div class="small text-muted">{{ i.portion_size }} · {{ i.prep_time_minutes }} min</div></div></div></td>
+    <td>{{ i.category.name }}</td>
+    <td class="fw-600">{{ i.price|inr }}</td>
+    <td class="small">{% for p in i.active_portions %}{{ p.name[0] }}: {{ p.price|inr }}{{ ' · ' if not loop.last }}{% endfor %}</td>
+    <td>{{ i.variable_cost|inr }}</td>
+    <td class="{{ 'text-danger' if i.gross_margin < 0 else 'text-green' }} fw-600">{{ i.gross_margin|inr }} <span class="small text-muted">({{ i.margin_pct }}%)</span></td>
+    <td>{{ i.times_ordered }}</td>
+    <td>
+      <form method="post" action="{{ url_for('admin.food_toggle', item_id=i.id) }}">{{ csrf }}<button class="btn btn-sm {{ 'btn-success' if i.is_available else 'btn-outline-secondary' }}">{{ 'Available' if i.is_available else 'Unavailable' }}</button></form>
+      {% if i.available_from or i.available_until %}<div class="small text-muted">{{ i.available_from.strftime('%d %b') if i.available_from else '…' }} → {{ i.available_until.strftime('%d %b') if i.available_until else '…' }}</div>{% endif %}
+    </td>
+    <td class="text-nowrap">
+      <a class="btn btn-sm btn-light" href="{{ url_for('admin.food_form', item_id=i.id) }}"><i class="fa-solid fa-pen"></i></a>
+      <form method="post" action="{{ url_for('admin.food_delete', item_id=i.id) }}" class="d-inline" data-confirm="Delete {{ i.name }}? Past orders keep their saved details." data-danger="1">{{ csrf }}<button class="btn btn-sm btn-light text-danger"><i class="fa-regular fa-trash-can"></i></button></form>
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="text-center text-muted py-4">No items found.</td></tr>{% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

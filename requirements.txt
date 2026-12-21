@@ -1,0 +1,11 @@
+Flask>=3.0,<4
+Flask-SQLAlchemy>=3.1,<4
+Flask-Login>=0.6.3,<1
+Flask-Migrate>=4.0,<5
+Flask-WTF>=1.2,<2
+SQLAlchemy>=2.0,<3
+python-dotenv>=1.0
+pytest>=8.0
+# production (Render / Linux)
+gunicorn>=22.0
+psycopg[binary]>=3.2

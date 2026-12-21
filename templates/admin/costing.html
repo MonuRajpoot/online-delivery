@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% block title %}Food costing · Admin{% endblock %}
+{% block page_title %}Food cost &amp; item margins{% endblock %}
+{% block content %}
+<div class="alert alert-light border rounded-4 small"><strong>Gross margin = Selling price − Variable cost.</strong> Variable cost = ingredient cost (recipe quantity × latest purchase price) + packaging + estimated preparation cost. Edit recipes and costs on each food item.</div>
+<div class="table-card mb-4"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Item</th><th class="text-end">Ingredients</th><th class="text-end">Packaging</th><th class="text-end">Prep</th><th class="text-end">Variable cost</th><th class="text-end">Selling price</th><th class="text-end">Gross margin</th><th class="text-end">Margin %</th><th class="text-end">Units sold</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td><a href="{{ url_for('admin.food_form', item_id=r.item.id) }}" class="fw-600">{{ r.item.name }}</a> <span class="small text-muted">{{ r.item.category.name }}</span></td>
+    <td class="text-end">{{ r.ingredient_cost|inr }}</td><td class="text-end">{{ r.packaging|inr }}</td><td class="text-end">{{ r.prep|inr }}</td><td class="text-end fw-600">{{ r.variable_cost|inr }}</td><td class="text-end">{{ r.price|inr }}</td>
+    <td class="text-end fw-600 {{ 'text-danger' if r.margin < 0 else 'text-green' }}">{{ r.margin|inr }}</td>
+    <td class="text-end"><div class="d-flex align-items-center gap-2 justify-content-end"><div class="budget-meter {{ 'over' if r.margin_pct < 30 }}" style="width:60px"><div style="width:{{ [[r.margin_pct, 0]|max, 100]|min }}%"></div></div>{{ r.margin_pct }}%</div></td><td class="text-end">{{ r.sold }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="table-card"><div class="p-3 fw-bold">Meal packages</div><table class="table table-sm mb-0"><thead><tr><th>Package</th><th class="text-end">Cost</th><th class="text-end">Price</th><th class="text-end">Margin</th></tr></thead>
+    <tbody>{% for p in packages %}<tr><td>{{ p.name }}</td><td class="text-end">{{ p.variable_cost|inr }}</td><td class="text-end">{{ p.price|inr }}</td><td class="text-end text-green fw-600">{{ (p.price - p.variable_cost)|inr }}</td></tr>{% endfor %}</tbody></table></div></div>
+  <div class="col-lg-6"><div class="table-card"><div class="p-3 fw-bold">Daily specials (estimated cost per plate)</div><table class="table table-sm mb-0"><thead><tr><th>Special</th><th class="text-end">Cost</th><th class="text-end">Price</th><th class="text-end">Margin</th></tr></thead>
+    <tbody>{% for s in specials %}<tr><td>{{ s.name }}</td><td class="text-end">{{ s.variable_cost|inr }}</td><td class="text-end">{{ s.price|inr }}</td><td class="text-end text-green fw-600">{{ (s.price - s.variable_cost)|inr }}</td></tr>{% endfor %}</tbody></table></div></div>
+</div>
+{% endblock %}

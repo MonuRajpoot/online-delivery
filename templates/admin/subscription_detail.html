@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}Subscription #{{ sub.id }} · Admin{% endblock %}
+{% block page_title %}Subscription #{{ sub.id }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin.subscriptions_list') }}" class="small"><i class="fa-solid fa-arrow-left"></i> Subscriptions</a>
+<div class="row g-3 mt-1">
+  <div class="col-lg-4"><div class="card-soft p-4 small">
+    <h1 class="h5 fw-bold">{{ sub.plan_name }}</h1>
+    <div>Customer: <a href="{{ url_for('admin.customer_detail', user_id=sub.user_id) }}">{{ sub.user.name }}</a></div>
+    <div>Meals: {{ sub.meal_type_label }} · {{ sub.lunch_slot|slot if sub.lunch_slot }} {{ sub.dinner_slot|slot if sub.dinner_slot }}</div>
+    <div>Period: {{ sub.start_date.strftime('%d %b %Y') }} – {{ sub.end_date.strftime('%d %b %Y') }}</div>
+    <div>Address: {{ sub.delivery_address }}</div>
+    <div>Status: <strong>{{ sub.status }}</strong>{% if sub.paused_on %} (since {{ sub.paused_on.strftime('%d %b') }}){% endif %}</div>
+    <div>Total {{ sub.total_meals }} · remaining <strong>{{ sub.remaining_meals }}</strong> · delivered/ordered {{ sub.consumed_meals }} · skipped {{ sub.skipped_meals }}</div>
+    <div>Paid {{ sub.price_paid|inr }} via {{ sub.payment_method }} ({{ sub.payment_status }}){% if sub.coupon_code %} · coupon {{ sub.coupon_code }}{% endif %}</div>
+    {% if sub.renewed_from_id %}<div>Renewal of #{{ sub.renewed_from_id }}</div>{% endif %}
+  </div></div>
+  <div class="col-lg-8"><div class="table-card"><div class="table-responsive"><table class="table table-sm">
+    <thead><tr><th>Date</th><th>Meal</th><th>Package</th><th>Status</th><th>Order</th><th>Notes</th></tr></thead>
+    <tbody>{% for m in sub.meals %}<tr class="{{ 'table-warning' if m.meal_date == today }}"><td>{{ m.meal_date.strftime('%a %d %b') }}</td><td>{{ m.meal_type }}</td><td>{{ m.package.name if m.package else '' }}</td><td><span class="m m-{{ m.status }} px-2 rounded small">{{ m.status }}</span></td>
+      <td>{% if m.order %}<a href="{{ url_for('admin.order_detail', order_id=m.order_id) }}">{{ m.order.order_number }}</a>{% endif %}</td><td class="small">{{ m.notes or '' }}</td></tr>{% endfor %}</tbody>
+  </table></div></div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,117 @@
+{% extends "layout.html" %}
+{% block body_class %}has-bottom-nav{% endblock %}
+{% block body %}
+{% set ep = request.endpoint or '' %}
+<nav class="navbar navbar-expand-lg site-nav sticky-top py-2">
+  <div class="container">
+    <a class="brand-logo" href="{{ url_for('customer.index') }}">
+      <span class="mark"><i class="fa-solid fa-bowl-food"></i></span>
+      <span>Dynamic Tiffin<small>YOUR FOOD · YOUR BUDGET</small></span>
+    </a>
+    <div class="d-flex align-items-center gap-2 order-lg-3">
+      {% if current_user.is_authenticated %}
+        <a class="icon-btn" href="{{ url_for('customer.notifications') }}" aria-label="Notifications">
+          <i class="fa-regular fa-bell"></i><span class="badge-dot {{ 'hidden' if not unread_count }}" data-notif-count>{{ unread_count }}</span></a>
+      {% endif %}
+      {% if not current_user.is_authenticated or current_user.is_customer %}
+        <a class="icon-btn d-none d-lg-inline-grid" href="{{ url_for('customer.cart') }}" aria-label="Cart">
+          <i class="fa-solid fa-bag-shopping"></i><span class="badge-dot {{ 'hidden' if not cart_count }}" data-cart-count>{{ cart_count }}</span></a>
+      {% endif %}
+      {% if current_user.is_authenticated %}
+      <div class="dropdown">
+        <button class="icon-btn avatar-btn" data-bs-toggle="dropdown" aria-label="Account menu">{{ current_user.first_name[:1]|upper }}</button>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+          <li class="px-3 py-2"><div class="fw-600">{{ current_user.name }}</div><div class="small text-muted">{{ current_user.email }}</div></li>
+          <li><hr class="dropdown-divider"></li>
+          {% if current_user.is_admin %}<li><a class="dropdown-item rounded-3" href="{{ url_for('admin.dashboard') }}"><i class="fa-solid fa-gauge me-2"></i>Admin dashboard</a></li>{% endif %}
+          {% if current_user.is_kitchen or current_user.is_admin %}<li><a class="dropdown-item rounded-3" href="{{ url_for('kitchen.dashboard') }}"><i class="fa-solid fa-fire-burner me-2"></i>Kitchen board</a></li>{% endif %}
+          {% if current_user.is_customer %}
+          <li><a class="dropdown-item rounded-3" href="{{ url_for('customer.profile') }}"><i class="fa-regular fa-user me-2"></i>My account</a></li>
+          <li><a class="dropdown-item rounded-3" href="{{ url_for('customer.orders') }}"><i class="fa-solid fa-receipt me-2"></i>My orders</a></li>
+          <li><a class="dropdown-item rounded-3" href="{{ url_for('customer.favorites') }}"><i class="fa-regular fa-heart me-2"></i>Favourite meals</a></li>
+          <li><a class="dropdown-item rounded-3" href="{{ url_for('customer.subscriptions') }}"><i class="fa-regular fa-calendar-check me-2"></i>Subscriptions</a></li>
+          {% endif %}
+          <li><hr class="dropdown-divider"></li>
+          <li><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="dropdown-item rounded-3 text-danger"><i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Log out</button></form></li>
+        </ul>
+      </div>
+      {% else %}
+        <a class="btn btn-ghost btn-sm px-2 d-none d-sm-inline-block" href="{{ url_for('auth.register') }}">Sign up</a>
+        <a class="btn btn-primary btn-sm px-3" href="{{ url_for('auth.login') }}">Log in</a>
+      {% endif %}
+      <button class="navbar-toggler border-0 px-1" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Menu"><span class="navbar-toggler-icon"></span></button>
+    </div>
+    <div class="collapse navbar-collapse order-lg-2" id="mainNav">
+      <ul class="navbar-nav mx-auto gap-lg-1 mt-2 mt-lg-0">
+        <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'customer.index' }}" href="{{ url_for('customer.index') }}">Home</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'customer.build_tiffin' }}" href="{{ url_for('customer.build_tiffin') }}"><i class="fa-solid fa-wand-magic-sparkles text-brand me-1"></i>Build Your Tiffin</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if ep in ['customer.menu','customer.packages'] }}" href="{{ url_for('customer.menu') }}">Menu</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'customer.specials' }}" href="{{ url_for('customer.specials') }}">Daily Specials</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('customer.subscription') or ep == 'customer.new_subscription' }}" href="{{ url_for('customer.subscriptions') }}">Subscriptions</a></li>
+        <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'customer.about' }}" href="{{ url_for('customer.about') }}">About Us</a></li>
+        {% if not current_user.is_authenticated %}<li class="nav-item d-lg-none"><a class="nav-link" href="{{ url_for('auth.register') }}">Register</a></li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+{% include "partials/flashes.html" %}
+<main>{% block content %}{% endblock %}</main>
+
+<footer class="site-footer mt-5 pt-5 pb-4">
+  <div class="container">
+    {% if ep not in ['customer.build_tiffin', 'customer.cart', 'customer.checkout'] %}
+    <div class="footer-cta p-4 p-lg-5 mb-5 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+      <div>
+        <h2 class="h3 text-white mb-1">Hungry? Your tiffin is 2 minutes away.</h2>
+        <p class="mb-0">Pick every item, set a budget, and we'll cook it fresh.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-primary btn-lg"><i class="fa-solid fa-wand-magic-sparkles me-2"></i>Build Your Tiffin</a>
+        <a href="{{ url_for('customer.subscriptions') }}" class="btn btn-lg btn-outline-light border-opacity-25">See plans</a>
+      </div>
+    </div>
+    {% endif %}
+    <div class="row g-4">
+      <div class="col-md-5">
+        <div class="brand-logo mb-3"><span class="mark"><i class="fa-solid fa-bowl-food"></i></span><span>Dynamic Tiffin Centre</span></div>
+        <p class="small mb-1 text-white fw-600">{{ tagline }}</p>
+        <p class="small mb-3" style="max-width:360px">Fresh homestyle tiffins for students, PG residents and professionals in Gurugram, Haryana.</p>
+        <div class="d-flex flex-wrap gap-2 small">
+          <span class="badge rounded-pill text-bg-dark border border-secondary border-opacity-50 fw-normal"><i class="fa-solid fa-house-chimney text-success me-1"></i>Homestyle recipes</span>
+          <span class="badge rounded-pill text-bg-dark border border-secondary border-opacity-50 fw-normal"><i class="fa-solid fa-fire-burner text-warning me-1"></i>Cooked fresh daily</span>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <h6>Order</h6>
+        <ul class="list-unstyled small">
+          <li><a href="{{ url_for('customer.build_tiffin') }}">Build your tiffin</a></li>
+          <li><a href="{{ url_for('customer.menu') }}">Today's menu</a></li>
+          <li><a href="{{ url_for('customer.packages') }}">Meal packages</a></li>
+          <li><a href="{{ url_for('customer.specials') }}">Daily specials</a></li>
+          <li><a href="{{ url_for('customer.subscriptions') }}">Subscriptions</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-md-4">
+        <h6>Info</h6>
+        <ul class="list-unstyled small">
+          <li><a href="{{ url_for('customer.about') }}">About us &amp; delivery zones</a></li>
+          <li><i class="fa-regular fa-clock me-2"></i>Open daily 10:00 AM – 10:00 PM</li>
+          <li><i class="fa-solid fa-motorcycle me-2"></i>Takeaway + home delivery</li>
+          <li><i class="fa-solid fa-location-dot me-2"></i>Gurugram, Haryana</li>
+        </ul>
+      </div>
+    </div>
+    <hr class="mt-4">
+    <p class="small mb-0">© {{ today.year }} Dynamic Tiffin Centre · Prototype{% if payment_mode == 'demo' %} · Online payments are in <strong class="text-white">demo mode</strong> (simulated, no money is charged){% endif %}</p>
+  </div>
+</footer>
+
+<nav class="bottom-nav d-lg-none" aria-label="Quick navigation">
+  <a href="{{ url_for('customer.index') }}" class="{{ 'active' if ep == 'customer.index' }}"><i class="fa-solid fa-house"></i>Home</a>
+  <a href="{{ url_for('customer.menu') }}" class="{{ 'active' if ep == 'customer.menu' }}"><i class="fa-solid fa-utensils"></i>Menu</a>
+  <a href="{{ url_for('customer.build_tiffin') }}" class="nav-fab {{ 'active' if ep == 'customer.build_tiffin' }}" aria-label="Build your tiffin"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Build</span></a>
+  <a href="{{ url_for('customer.cart') }}" class="{{ 'active' if ep in ['customer.cart','customer.checkout'] }}"><i class="fa-solid fa-bag-shopping"></i>Cart<span class="badge-dot {{ 'hidden' if not cart_count }}" data-cart-count>{{ cart_count }}</span></a>
+  <a href="{{ url_for('customer.profile') if current_user.is_authenticated else url_for('auth.login') }}" class="{{ 'active' if ep in ['customer.profile','customer.orders','customer.order_detail'] }}"><i class="fa-regular fa-user"></i>Account</a>
+</nav>
+{% endblock %}

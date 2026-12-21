@@ -1,0 +1,12 @@
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="{{ flash_class|default('container mt-3') }}">
+    {% for category, message in messages %}
+    <div class="alert alert-{{ 'danger' if category == 'error' else (category if category in ['success','danger','warning','info'] else 'info') }} alert-dismissible fade show rounded-4 border-0 shadow-sm" role="alert">
+      <i class="fa-solid {{ {'success':'fa-circle-check','danger':'fa-circle-exclamation','warning':'fa-triangle-exclamation'}.get(category, 'fa-circle-info') }} me-2"></i>{{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}

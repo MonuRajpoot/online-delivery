@@ -1,0 +1,33 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import period_picker %}
+{% block title %}Expenses · Admin{% endblock %}
+{% block page_title %}Expenses{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <div><h1 class="h4 fw-bold mb-0">{{ start.strftime('%d %b') }} – {{ end.strftime('%d %b %Y') }}: {{ total|inr }}</h1></div>
+  {{ period_picker(preset, 'admin.expenses') }}
+</div>
+<div class="row g-3">
+  <div class="col-lg-4">
+    <form method="post" class="card-soft p-4 mb-3">{{ csrf }}
+      <h2 class="h6 fw-bold">Record an expense</h2>
+      <select name="category" class="form-select form-select-sm mb-2" required>{% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <input name="amount" type="number" min="0.01" step="0.01" class="form-control form-control-sm mb-2" placeholder="Amount ₹" required>
+      <input name="expense_date" type="date" class="form-control form-control-sm mb-2" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required>
+      <input name="description" class="form-control form-control-sm mb-2" placeholder="Description" maxlength="255">
+      <select name="payment_mode" class="form-select form-select-sm mb-3">{% for m in ['cash','bank','upi','card'] %}<option>{{ m }}</option>{% endfor %}</select>
+      <button class="btn btn-sm btn-primary">Add expense</button>
+    </form>
+    <div class="card-soft p-4"><h2 class="h6 fw-bold">By category</h2>{% for c, a in by_cat.items() %}<div class="summary-line small"><span>{{ c }}</span><span>{{ a|inr }}</span></div>{% else %}<p class="small text-muted mb-0">No expenses.</p>{% endfor %}</div>
+  </div>
+  <div class="col-lg-8">
+    <div class="table-card"><div class="table-responsive"><table class="table table-sm">
+      <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Mode</th><th class="text-end">Amount</th><th></th></tr></thead>
+      <tbody>{% for e in rows %}<tr><td>{{ e.expense_date.strftime('%d %b %Y') }}</td><td>{{ e.category_label }}</td><td class="small">{{ e.description or '' }}</td><td>{{ e.payment_mode }}</td><td class="text-end fw-600">{{ e.amount|inr }}</td>
+        <td><form method="post" action="{{ url_for('admin.expense_delete', exp_id=e.id) }}" data-confirm="Delete this expense?" data-danger="1">{{ csrf }}<button class="btn btn-sm btn-link text-danger p-0"><i class="fa-regular fa-trash-can"></i></button></form></td></tr>
+      {% else %}<tr><td colspan="6" class="text-center text-muted py-4">No expenses in this period.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+  </div>
+</div>
+{% endblock %}

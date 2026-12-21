@@ -1,0 +1,15 @@
+{% extends "admin/base.html" %}
+{% block title %}Meal packages · Admin{% endblock %}
+{% block page_title %}Meal packages{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-end mb-3"><a class="btn btn-primary btn-sm" href="{{ url_for('admin.package_form') }}"><i class="fa-solid fa-plus me-1"></i>New package</a></div>
+<div class="table-card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Package</th><th>Contents</th><th>Price</th><th>Item value</th><th>Var. cost</th><th>Margin</th><th>Sold</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for p in packages %}
+  <tr><td class="fw-600">{{ p.name }}<div class="small text-muted">{{ p.tagline }}</div></td><td class="small">{{ p.summary }}</td><td class="fw-600">{{ p.price|inr }}</td><td>{{ p.component_value|inr }}</td><td>{{ p.variable_cost|inr }}</td>
+    <td class="{{ 'text-danger' if p.price < p.variable_cost else 'text-green' }}">{{ (p.price - p.variable_cost)|inr }}</td><td>{{ p.times_ordered }}</td>
+    <td>{% if p.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Hidden</span>{% endif %} {% if p.is_customizable %}<span class="badge text-bg-light">Customisable</span>{% endif %}</td>
+    <td><a class="btn btn-sm btn-light" href="{{ url_for('admin.package_form', pkg_id=p.id) }}"><i class="fa-solid fa-pen"></i></a></td></tr>
+  {% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

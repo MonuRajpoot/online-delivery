@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% block title %}Customers · Admin{% endblock %}
+{% block page_title %}Customers{% endblock %}
+{% block content %}
+<form class="d-flex gap-2 mb-3" method="get" style="max-width:420px"><input class="form-control form-control-sm" name="q" value="{{ term }}" placeholder="Search name, email, phone"><button class="btn btn-sm btn-success">Search</button></form>
+<div class="table-card"><div class="table-responsive"><table class="table table-hover">
+  <thead><tr><th>Customer</th><th>Phone</th><th>Joined</th><th>Orders</th><th>Total spent</th><th>Active subs</th><th>Last order</th><th>Status</th></tr></thead>
+  <tbody>{% for r in rows %}{% set u = r.user %}
+  <tr onclick="location.href='{{ url_for('admin.customer_detail', user_id=u.id) }}'" style="cursor:pointer">
+    <td><div class="fw-600">{{ u.name }}{% if u.is_demo %} <span class="badge text-bg-warning">demo</span>{% endif %}</div><div class="small text-muted">{{ u.email }}</div></td>
+    <td>{{ u.phone }}</td><td class="small">{{ u.created_at|dt('%d %b %Y') }}</td><td>{{ r.orders }}</td><td class="fw-600">{{ r.spent|inr }}</td><td>{{ r.active_subs }}</td>
+    <td class="small">{{ r.last_order|dt('%d %b %Y') if r.last_order else '—' }}</td>
+    <td>{% if u.active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Deactivated</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8" class="text-center text-muted py-4">No customers found.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

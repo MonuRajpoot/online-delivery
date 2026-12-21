@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ item.name }} · Inventory{% endblock %}
+{% block page_title %}Inventory · {{ item.name }}{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<a href="{{ url_for('admin.inventory_list') }}" class="small"><i class="fa-solid fa-arrow-left"></i> Inventory</a>
+<div class="row g-3 mt-1">
+  <div class="col-lg-4">
+    <form method="post" action="{{ url_for('admin.inventory_save') }}" class="card-soft p-4 mb-3">{{ csrf }}<input type="hidden" name="id" value="{{ item.id }}">
+      <h2 class="h6 fw-bold">Details</h2>
+      <div class="fs-3 fw-bold {{ 'text-danger' if item.is_low }}">{{ item.quantity.normalize() }} {{ item.unit }}</div>
+      <div class="small text-muted mb-3">Stock value {{ item.stock_value|inr }}</div>
+      <label class="form-label small">Name</label><input class="form-control form-control-sm mb-2" name="name" value="{{ item.name }}" required>
+      <label class="form-label small">Unit</label><select class="form-select form-select-sm mb-2" name="unit">{% for u in ['kg','litre','piece','pack','dozen'] %}<option {{ 'selected' if u == item.unit }}>{{ u }}</option>{% endfor %}</select>
+      <label class="form-label small">Minimum stock level</label><input class="form-control form-control-sm mb-2" type="number" step="0.001" min="0" name="min_level" value="{{ item.min_level.normalize() }}">
+      <label class="form-label small">Purchase price per unit ₹</label><input class="form-control form-control-sm mb-2" type="number" step="0.01" min="0" name="purchase_price" value="{{ item.purchase_price }}">
+      <label class="form-label small">Supplier</label><input class="form-control form-control-sm mb-3" name="supplier" value="{{ item.supplier or '' }}">
+      <button class="btn btn-sm btn-primary">Save details</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.inventory_movement', item_id=item.id) }}" class="card-soft p-4 mb-3">{{ csrf }}
+      <h2 class="h6 fw-bold">Record stock movement</h2>
+      <select name="action" class="form-select form-select-sm mb-2"><option value="purchase">Purchase (add stock)</option><option value="wastage">Wastage (reduce)</option><option value="adjustment">Adjustment (reduce)</option><option value="count">Physical count (set to)</option></select>
+      <input name="quantity" type="number" step="0.001" min="0" class="form-control form-control-sm mb-2" placeholder="Quantity ({{ item.unit }})" required>
+      <input name="unit_price" type="number" step="0.01" min="0" class="form-control form-control-sm mb-2" placeholder="Unit price for purchases" value="{{ item.purchase_price }}">
+      <input name="supplier" class="form-control form-control-sm mb-2" placeholder="Supplier (purchases)" value="{{ item.supplier or '' }}">
+      <input name="note" class="form-control form-control-sm mb-2" placeholder="Note / bill no.">
+      <button class="btn btn-sm btn-success">Record</button>
+    </form>
+    <div class="card-soft p-4"><h2 class="h6 fw-bold">Used in recipes</h2>{% for r in used_in %}<div class="small border-bottom py-1 d-flex justify-content-between"><a href="{{ url_for('admin.food_form', item_id=r.food_item_id) }}">{{ r.food_item.name }}</a><span>{{ r.quantity.normalize() }} {{ item.unit }} / Regular</span></div>{% else %}<div class="small text-muted">Not used in any recipe.</div>{% endfor %}</div>
+  </div>
+  <div class="col-lg-8">
+    <div class="table-card"><div class="p-3 fw-bold">Movement history</div><div class="table-responsive"><table class="table table-sm">
+      <thead><tr><th>When</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Balance</th><th class="text-end">Unit cost</th><th class="text-end">Total</th><th>Ref / note</th></tr></thead>
+      <tbody>{% for m in movements %}<tr><td class="small">{{ m.created_at|dt('%d %b %y %I:%M %p') }}</td><td><span class="badge text-bg-light">{{ m.movement_type }}</span></td><td class="text-end {{ 'text-green' if m.change > 0 else 'text-danger' }}">{{ '+' if m.change > 0 }}{{ m.change.normalize() }}</td><td class="text-end">{{ m.balance_after.normalize() }}</td><td class="text-end">{{ m.unit_cost|inr if m.unit_cost is not none else '' }}</td><td class="text-end">{{ m.total_cost|inr if m.total_cost is not none else '' }}</td><td class="small">{{ m.order.order_number if m.order else '' }} {{ m.note or '' }}{% if m.supplier and m.movement_type == 'purchase' %} · {{ m.supplier }}{% endif %}</td></tr>{% else %}<tr><td colspan="7" class="text-muted text-center">No movements.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+  </div>
+</div>
+{% endblock %}

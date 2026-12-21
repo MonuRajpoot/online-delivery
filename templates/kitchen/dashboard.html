@@ -1,0 +1,38 @@
+{% extends "kitchen/base.html" %}
+{% block title %}Kitchen board · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div><h1 class="h3 fw-bold mb-1">Today's kitchen · {{ today.strftime('%a %d %b') }}</h1>
+    <div class="small text-muted"><span class="live-dot" aria-hidden="true"></span><strong class="text-success">Live</strong> · refreshes every 10s · last update <span id="kUpdated">{{ stats.updated }}</span></div></div>
+  <form method="post" action="{{ url_for('kitchen.generate_subscription_orders') }}" class="d-flex gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="day" class="form-select form-select-sm"><option value="today">Today</option><option value="tomorrow">Tomorrow</option></select>
+    <button class="btn btn-sm btn-success text-nowrap"><i class="fa-solid fa-calendar-plus me-1"></i>Load subscription meals <span class="badge text-bg-light" id="kSubPending">{{ stats.subscription_pending }}</span></button>
+  </form>
+</div>
+
+<div class="stat-grid mb-3" id="kStats">
+  {% for key, label, icon, color in [('today_total','Orders today','fa-receipt','#EE6C1F'),('new','New','fa-bell','#B4500E'),('in_progress','Preparing','fa-fire','#2F80ED'),('ready','Ready / dispatch','fa-box','#5B3BB5'),('completed','Completed','fa-circle-check','#1E6B4F')] %}
+  <div class="stat-card compact d-flex align-items-center gap-3"><div class="ico" style="background:{{ color }}1a;color:{{ color }}"><i class="fa-solid {{ icon }}"></i></div><div><div class="label">{{ label }}</div><div class="value" data-stat="{{ key }}">{{ stats[key] }}</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-9">
+    <div class="row g-3">
+      <div class="col-md-4"><div class="k-col"><h5 class="fw-bold"><span><span class="k-col-head-dot" style="background:#F5B342"></span>New orders</span> <span class="badge text-bg-warning" data-count="new">0</span></h5><div data-col="new"></div></div></div>
+      <div class="col-md-4"><div class="k-col"><h5 class="fw-bold"><span><span class="k-col-head-dot" style="background:#2F80ED"></span>In the kitchen</span> <span class="badge text-bg-primary" data-count="cooking">0</span></h5><div data-col="cooking"></div></div></div>
+      <div class="col-md-4"><div class="k-col"><h5 class="fw-bold"><span><span class="k-col-head-dot" style="background:#1E6B4F"></span>Ready / dispatch</span> <span class="badge text-bg-success" data-count="ready">0</span></h5><div data-col="ready"></div></div></div>
+    </div>
+  </div>
+  <div class="col-xl-3">
+    <div class="card-soft p-3" style="position:sticky;top:84px">
+      <h2 class="h6 fw-bold"><i class="fa-solid fa-list-check text-brand me-1"></i>Today's preparation queue</h2>
+      <p class="small text-muted mb-2">Total quantities still to cook (packages expanded).</p>
+      <table class="table table-sm mb-0"><thead><tr><th>Item</th><th>Portion</th><th class="text-end">Qty</th></tr></thead>
+        <tbody id="prepList">{% for n, p, q in prep %}<tr><td>{{ n }}</td><td class="small">{{ p }}</td><td class="text-end fw-bold">{{ q }}</td></tr>{% else %}<tr><td colspan="3" class="text-muted small">Nothing pending 🎉</td></tr>{% endfor %}</tbody></table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/kitchen.js') }}"></script>{% endblock %}

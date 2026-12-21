@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Favourite Meals · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-end mb-3 flex-wrap gap-2">
+    <div><h1 class="h2 fw-bold mb-0">Favourite meals</h1><p class="text-muted mb-0">Reorder your usual tiffin in one tap - at today's prices.</p></div>
+    <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-soft"><i class="fa-solid fa-plus me-1"></i>Create in builder</a>
+  </div>
+  {% if not favs %}
+  <div class="empty card-soft"><div class="big">💛</div><p>No favourites yet. Build a tiffin and tap “Save as favourite”.</p></div>
+  {% else %}
+  <div class="row g-3">
+    {% for row in favs %}{% set f = row.fav %}
+    <div class="col-md-6 col-lg-4">
+      <div class="card-soft p-4 h-100 d-flex flex-column">
+        <div class="d-flex justify-content-between"><h2 class="h5 fw-bold">{{ f.name }}</h2><span class="small text-muted">Ordered {{ f.times_ordered }}×</span></div>
+        <ul class="small ps-3 mb-2 flex-grow-1">{% for i in f.items %}<li>{{ i.quantity }} × {{ i.food_item.name }}{% if i.food_item.has_portions %} ({{ i.portion_name }}){% endif %}</li>{% endfor %}</ul>
+        {% if f.notes %}<div class="small text-muted mb-2"><i class="fa-regular fa-note-sticky me-1"></i>{{ f.notes }}</div>{% endif %}
+        {% if row.unavailable %}<div class="small text-danger mb-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>Unavailable now: {{ row.unavailable|join(', ') }} (will be skipped)</div>{% endif %}
+        <div class="d-flex justify-content-between align-items-center mb-3"><span class="small text-muted">Today's price</span><span class="price price-lg">{{ row.total|inr }}</span></div>
+        <div class="d-flex gap-2">
+          <form method="post" action="{{ url_for('customer.order_favourite', fav_id=f.id) }}" class="flex-fill"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary w-100"><i class="fa-solid fa-bolt me-1"></i>Reorder</button></form>
+          <a class="btn btn-outline-success" href="{{ url_for('customer.build_tiffin', favourite=f.id) }}" title="Edit in builder"><i class="fa-solid fa-pen"></i></a>
+          <form method="post" action="{{ url_for('customer.delete_favourite', fav_id=f.id) }}" data-confirm="Delete this favourite?" data-danger="1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline-danger" title="Delete"><i class="fa-regular fa-trash-can"></i></button></form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

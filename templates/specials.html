@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import img, veg %}
+{% block title %}Daily Specials · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="container pb-4">
+  <div class="page-head">
+    <span class="eyebrow">Something special every day</span>
+    <h1>Daily specials this week</h1>
+    <p>Order today's special now, or pre-order for an upcoming day.</p>
+  </div>
+  <div class="row g-3 g-lg-4">
+    {% for day, specials in week %}
+      {% for sp in specials %}
+      <div class="col-sm-6 col-lg-4">
+        <div class="card food-card lift" {% if day == today %}style="border:2px solid var(--brand);box-shadow:0 0 0 4px rgba(238,108,31,.10)"{% endif %}>
+          <div class="thumb">{{ img(sp.image, sp.name) }}
+            <span class="tag" {% if day == today %}style="background:var(--brand);color:#fff"{% endif %}>{{ 'Today · ' ~ day.strftime('%A') if day == today else day.strftime('%A, %d %b') }}</span>
+            {% if sp.special_date %}<span class="tag tag-right text-brand">One-day special</span>{% endif %}</div>
+          <div class="body">
+            <div class="d-flex align-items-center gap-2">{{ veg(sp.is_veg) }}<h2 class="title h5 mb-0">{{ sp.name }}</h2></div>
+            <p class="desc">{{ sp.description }}</p>
+            <div class="foot d-flex justify-content-between align-items-center gap-2">
+              <span class="price price-lg">{{ sp.price|inr }}</span>
+              {% if day == today %}
+              <button class="btn btn-primary" data-add-lines='[{"kind":"special","special_id":{{ sp.id }},"quantity":1}]'><i class="fa-solid fa-plus"></i> Add</button>
+              {% else %}
+              <button class="btn btn-outline-primary" data-add-lines='[{"kind":"special","special_id":{{ sp.id }},"quantity":1}]' data-meta='{"scheduled_date":"{{ day.isoformat() }}"}'>Pre-order for {{ day.strftime('%a') }}</button>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  {% if not week|selectattr(1)|list %}<div class="empty"><div class="big">🍛</div><p>No specials scheduled this week.</p></div>{% endif %}
+  <p class="small text-muted mt-3"><i class="fa-solid fa-circle-info me-1"></i>Pre-ordering sets your cart's delivery date to that day. Specials can only be delivered on the day they're served.</p>
+</div>
+{% endblock %}

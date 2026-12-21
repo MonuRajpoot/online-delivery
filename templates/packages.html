@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import img %}
+{% block title %}Meal Packages · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="container pb-4">
+  <div class="page-head">
+    <span class="eyebrow">Value combos</span>
+    <h1>Predefined meal packages</h1>
+    <p>Ready-made tiffins at a bundle price. Want changes? Tap <strong>Customise</strong> to open it in the builder.</p>
+  </div>
+  <div class="row g-4">
+    {% for p in packages %}
+    <div class="col-sm-6 col-lg-3">
+      <div class="card food-card lift">
+        <div class="thumb">{{ img(p.image, p.name) }}{% if p.tagline %}<span class="tag">{{ p.tagline }}</span>{% endif %}
+          {% if p.savings > 0 %}<span class="tag tag-right text-green">Save {{ p.savings|inr }}</span>{% endif %}</div>
+        <div class="body">
+          <h2 class="title h5">{{ p.name }}</h2>
+          <p class="desc">{{ p.description }}</p>
+          <ul class="pkg-items">{% for i in p.items %}<li>{{ i.quantity }} × {{ i.food_item.name }}</li>{% endfor %}</ul>
+          <div class="mb-3 d-flex align-items-baseline gap-2"><span class="price price-lg">{{ p.price|inr }}</span> {% if p.savings > 0 %}<span class="strike">{{ p.component_value|inr }}</span>{% endif %}</div>
+          {% set ok = p.is_orderable(today) %}
+          <div class="d-flex gap-2">
+            <button class="btn btn-primary flex-fill" data-add-lines='[{"kind":"package","package_id":{{ p.id }},"quantity":1}]' {{ 'disabled' if not ok }}><i class="fa-solid fa-plus"></i> Add</button>
+            {% if p.is_customizable %}<a class="btn btn-outline-success" href="{{ url_for('customer.build_tiffin', package=p.id) }}">Customise</a>{% endif %}
+          </div>
+          {% if not ok %}<div class="small text-danger mt-2">Some items in this package are unavailable today.</div>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small text-muted mt-3">Customised packages are priced per item at today's prices.</p>
+</div>
+{% endblock %}

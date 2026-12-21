@@ -1,0 +1,122 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import status_badge, pay_badge %}
+{% block title %}Admin dashboard · {{ business_name }}{% endblock %}
+{% block page_title %}Dashboard overview{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-3">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Good {{ 'morning' if now.hour < 12 else ('afternoon' if now.hour < 17 else 'evening') }}, {{ current_user.first_name }} 👋</h1>
+    <div class="small text-muted">{{ today.strftime('%A, %d %B %Y') }} · every figure is computed live from the database</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('admin.orders', status='placed') }}" class="btn btn-light btn-sm"><i class="fa-solid fa-inbox me-1 text-brand"></i>New orders</a>
+    <a href="{{ url_for('admin.food_form') }}" class="btn btn-light btn-sm"><i class="fa-solid fa-plus me-1 text-brand"></i>Add food item</a>
+    <a href="{{ url_for('admin.reports') }}" class="btn btn-success btn-sm"><i class="fa-solid fa-file-csv me-1"></i>Reports</a>
+  </div>
+</div>
+
+{# Primary KPIs #}
+<div class="stat-grid kpi mb-3">
+  <div class="stat-card hero">
+    <div class="d-flex justify-content-between align-items-start"><div class="label">Total revenue</div><div class="ico"><i class="fa-solid fa-indian-rupee-sign"></i></div></div>
+    <div class="value" style="font-size:1.85rem">{{ stats.total_revenue|inr }}</div>
+    <div class="sub">Orders {{ stats.order_revenue|inr }} · Subscription meals {{ stats.subscription_revenue|inr }}</div>
+    {% if stats.unearned_revenue %}<div class="sub opacity-75">+ {{ stats.unearned_revenue|inr }} prepaid, not yet served</div>{% endif %}
+  </div>
+  <div class="stat-card">
+    <div class="d-flex justify-content-between align-items-start"><div class="label">Today's revenue</div><div class="ico" style="background:#F59E0B1a;color:#B97706"><i class="fa-solid fa-sun"></i></div></div>
+    <div class="value">{{ stats.today_revenue|inr }}</div>
+    <div class="sub">{{ stats.today_orders }} order{{ '' if stats.today_orders == 1 else 's' }} placed today</div>
+  </div>
+  <div class="stat-card">
+    <div class="d-flex justify-content-between align-items-start"><div class="label">Pending orders</div><div class="ico" style="background:#B4500E1a;color:#B4500E"><i class="fa-solid fa-hourglass-half"></i></div></div>
+    <div class="value">{{ stats.pending_orders }}</div>
+    <div class="sub">{% if stats.awaiting_payment %}{{ stats.awaiting_payment }} awaiting payment{% else %}<a href="{{ url_for('kitchen.dashboard') }}">Open kitchen board <i class="fa-solid fa-arrow-right small"></i></a>{% endif %}</div>
+  </div>
+  <div class="stat-card">
+    <div class="d-flex justify-content-between align-items-start"><div class="label">Average order value</div><div class="ico" style="background:#EE6C1F1a;color:#D85A10"><i class="fa-solid fa-scale-balanced"></i></div></div>
+    <div class="value">{{ stats.avg_order_value|inr }}</div>
+    <div class="sub">excl. subscriptions</div>
+  </div>
+</div>
+
+{# Secondary metrics #}
+<div class="stat-grid mb-4">
+  {% for label, value, icon, color, sub in [
+    ('Total orders', stats.total_orders, 'fa-receipt', '#2F80ED', stats.cancelled_orders ~ ' cancelled'),
+    ("Today's orders", stats.today_orders, 'fa-calendar-day', '#5B3BB5', ''),
+    ('Completed orders', stats.completed_orders, 'fa-circle-check', '#1E6B4F', ''),
+    ('Customers', stats.total_customers, 'fa-users', '#0B6A92', ''),
+    ('Active subscriptions', stats.active_subscriptions, 'fa-calendar-check', '#1E6B4F', ''),
+  ] %}
+  <div class="stat-card compact d-flex align-items-center gap-3">
+    <div class="ico" style="background:{{ color }}1a;color:{{ color }}"><i class="fa-solid {{ icon }}"></i></div>
+    <div class="min-w-0"><div class="label">{{ label }}</div><div class="value">{{ value }}</div>{% if sub %}<div class="sub mt-0">{{ sub }}</div>{% endif %}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-8"><div class="chart-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div><h2>Revenue</h2><div class="hint">Paid &amp; payable orders plus subscription meals served</div></div>
+      <div class="seg" role="group" aria-label="Revenue period">{% for k, l in [('daily','Daily'),('weekly','Weekly'),('monthly','Monthly')] %}<button type="button" class="{{ 'active' if k == 'daily' }}" data-rev="{{ k }}">{{ l }}</button>{% endfor %}</div>
+    </div>
+    <div class="chart-box"><canvas id="revChart" aria-label="Revenue chart" role="img"></canvas></div>
+  </div></div>
+  <div class="col-xl-4"><div class="chart-card">
+    <h2>Orders by status</h2><div class="hint mb-2">All time</div>
+    <div class="chart-box"><canvas id="statusChart" aria-label="Orders by status chart" role="img"></canvas></div>
+  </div></div>
+  <div class="col-md-6 col-xl-4"><div class="chart-card">
+    <h2>Most popular items</h2><div class="hint mb-2">Quantity sold</div>
+    <div class="chart-box sm"><canvas id="popChart" aria-label="Popular items chart" role="img"></canvas></div>
+  </div></div>
+  <div class="col-md-6 col-xl-4"><div class="chart-card">
+    <h2>Revenue by meal category</h2><div class="hint mb-2">From order item snapshots</div>
+    <div class="chart-box sm"><canvas id="catChart" aria-label="Revenue by category chart" role="img"></canvas></div>
+  </div></div>
+  <div class="col-md-12 col-xl-4"><div class="chart-card">
+    <h2>Customer growth</h2><div class="hint mb-2">New sign-ups per month</div>
+    <div class="chart-box sm"><canvas id="growthChart" aria-label="Customer growth chart" role="img"></canvas></div>
+  </div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="table-card h-100">
+      <div class="card-head"><h2 class="h6 fw-bold mb-0">Recent orders</h2><a href="{{ url_for('admin.orders') }}" class="small fw-600">View all <i class="fa-solid fa-arrow-right small"></i></a></div>
+      <div class="table-responsive"><table class="table table-hover align-middle">
+        <thead><tr><th>Order</th><th>Customer</th><th class="text-end">Total</th><th class="d-none d-xxl-table-cell">Payment</th><th>Status</th></tr></thead>
+        <tbody>{% for o in recent %}<tr onclick="location.href='{{ url_for('admin.order_detail', order_id=o.id) }}'" style="cursor:pointer">
+          <td><a class="order-no fw-600 text-reset" href="{{ url_for('admin.order_detail', order_id=o.id) }}">{{ o.order_number }}</a><div class="small text-muted text-nowrap">{{ o.created_at|dt('%d %b, %I:%M %p') }}</div></td>
+          <td><div class="text-nowrap">{{ o.customer_name }}</div><div class="d-xxl-none mt-1">{{ pay_badge(o) }}</div></td><td class="text-end num fw-600">{{ o.total|inr }}</td><td class="d-none d-xxl-table-cell">{{ pay_badge(o) }}</td><td class="text-nowrap">{{ status_badge(o) }}</td></tr>
+          {% else %}<tr><td colspan="5" class="text-center text-muted py-4">No orders yet.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-xl-4 d-flex flex-column gap-3">
+    <div class="card-soft p-3">
+      <div class="section-card-head"><h2 class="h6 fw-bold mb-0"><i class="fa-solid fa-triangle-exclamation text-danger me-1"></i>Low-stock alerts</h2>
+        <a href="{{ url_for('admin.inventory_list') }}" class="small fw-600">Inventory</a></div>
+      {% for i in low_stock %}
+      <a class="alert-row text-reset" href="{{ url_for('admin.inventory_detail', item_id=i.id) }}"><span class="fw-600">{{ i.name }}</span>
+        <span class="text-danger fw-600 text-nowrap small">{{ i.quantity.normalize() }} / min {{ i.min_level.normalize() }} {{ i.unit }}</span></a>
+      {% else %}<p class="small text-muted mb-0"><i class="fa-solid fa-circle-check text-success me-1"></i>All ingredients are above minimum level.</p>{% endfor %}
+    </div>
+    <div class="card-soft p-3 flex-fill">
+      <h2 class="h6 fw-bold mb-2">Top sellers</h2>
+      {% set top_max = (stats.popular_items|map(attribute='quantity')|max) if stats.popular_items else 0 %}
+      {% for p in stats.popular_items %}
+      <div class="rank-row"><span class="r">{{ loop.index }}</span>
+        <div class="flex-fill min-w-0"><div class="d-flex justify-content-between gap-2"><span class="text-truncate">{{ p.name }}</span><span class="fw-600 text-nowrap">{{ p.quantity }} sold</span></div>
+          <div class="bar"><span style="width:{{ (p.quantity * 100 / top_max)|round|int if top_max else 0 }}%"></span></div></div></div>
+      {% else %}<p class="small text-muted mb-0">No sales yet.</p>{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/admin_dashboard.js') }}"></script>
+{% endblock %}

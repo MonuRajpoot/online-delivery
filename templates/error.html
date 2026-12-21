@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · {{ business_name }}{% endblock %}
+{% block content %}
+<div class="container py-5">
+  <div class="empty card-soft mx-auto" style="max-width:520px">
+    <div class="big">{{ '🔒' if code == 403 else ('🍽️' if code == 404 else '⚠️') }}</div>
+    <h1 class="h3">{{ title }}</h1>
+    <p>{{ message }}</p>
+    <a href="{{ url_for('customer.index') }}" class="btn btn-primary">Back to home</a>
+  </div>
+</div>
+{% endblock %}

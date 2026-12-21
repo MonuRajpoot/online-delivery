@@ -1,0 +1,29 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import status_badge %}
+{% block title %}Delivery zones · Admin{% endblock %}
+{% block page_title %}Delivery management{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<h2 class="h6 fw-bold">Delivery zones &amp; charges</h2>
+<div class="table-card mb-4"><div class="table-responsive"><table class="table table-sm align-middle">
+  <thead><tr><th>Zone</th><th>Pincodes (comma separated)</th><th>Charge ₹</th><th>Free above ₹</th><th>Est. min</th><th>Active</th><th></th></tr></thead>
+  <tbody>{% for z in zones + [none] %}{% set fid = 'zone' ~ (z.id if z else 'new') %}
+  <tr class="{{ 'table-light' if not z }}">
+    <td><input form="{{ fid }}" class="form-control form-control-sm" name="name" required value="{{ z.name if z else '' }}" placeholder="{{ 'New zone' if not z }}"></td>
+    <td><input form="{{ fid }}" class="form-control form-control-sm" name="pincodes" required value="{{ z.pincodes if z else '' }}" placeholder="122001,122002"></td>
+    <td><input form="{{ fid }}" class="form-control form-control-sm" type="number" min="0" step="0.01" name="delivery_charge" value="{{ z.delivery_charge if z else '20' }}" style="width:90px"></td>
+    <td><input form="{{ fid }}" class="form-control form-control-sm" type="number" min="0" step="0.01" name="free_delivery_above" value="{{ z.free_delivery_above if z and z.free_delivery_above is not none else '' }}" style="width:100px"></td>
+    <td><input form="{{ fid }}" class="form-control form-control-sm" type="number" min="5" max="240" name="estimated_minutes" value="{{ z.estimated_minutes if z else 40 }}" style="width:80px"></td>
+    <td><input form="{{ fid }}" class="form-check-input" type="checkbox" name="is_active" {{ 'checked' if not z or z.is_active }}></td>
+    <td><form method="post" id="{{ fid }}">{{ csrf }}{% if z %}<input type="hidden" name="id" value="{{ z.id }}">{% endif %}<button class="btn btn-sm {{ 'btn-success' if z else 'btn-primary' }}">{{ 'Save' if z else 'Add' }}</button></form></td>
+  </tr>{% endfor %}</tbody>
+</table></div></div>
+
+<h2 class="h6 fw-bold">Active deliveries</h2>
+<div class="table-card"><div class="table-responsive"><table class="table table-sm">
+  <thead><tr><th>Order</th><th>Customer</th><th>Address</th><th>Zone</th><th>Rider</th><th>Status</th></tr></thead>
+  <tbody>{% for o in active_deliveries %}<tr><td><a href="{{ url_for('admin.order_detail', order_id=o.id) }}">{{ o.order_number }}</a></td><td>{{ o.customer_name }}</td><td class="small">{{ o.address_line }} - {{ o.pincode }}</td><td class="small">{{ o.zone.name if o.zone else '' }}</td><td>{{ o.delivery_assignment.rider_name if o.delivery_assignment else '—' }}</td><td>{{ status_badge(o) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="text-center text-muted py-3">No deliveries in progress.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<p class="small text-muted mt-2">Tracking is status-based. Assign riders from the order page or the kitchen dispatch screen. Live GPS tracking is not implemented.</p>
+{% endblock %}

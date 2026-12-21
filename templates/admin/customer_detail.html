@@ -1,0 +1,35 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import status_badge %}
+{% block title %}{{ u.name }} · Admin{% endblock %}
+{% block page_title %}Customer · {{ u.name }}{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<a href="{{ url_for('admin.customers') }}" class="small"><i class="fa-solid fa-arrow-left"></i> Customers</a>
+<div class="row g-3 mt-1">
+  <div class="col-lg-4">
+    <div class="card-soft p-4 mb-3">
+      <div class="d-flex align-items-center gap-3 mb-2"><div class="avatar">{{ u.first_name[:1] }}</div><div><div class="fw-bold">{{ u.name }}</div><div class="small text-muted">{{ u.email }}</div></div></div>
+      <div class="small">Phone: {{ u.phone }}<br>Joined: {{ u.created_at|dt('%d %b %Y') }}<br>Orders: {{ order_count }} · Spent on orders: <strong>{{ spent|inr }}</strong><br>Wallet: <strong>{{ u.wallet_balance|inr }}</strong></div>
+      <form method="post" action="{{ url_for('admin.customer_toggle', user_id=u.id) }}" class="mt-3" data-confirm="{{ 'Deactivate' if u.active else 'Activate' }} this account?">{{ csrf }}<button class="btn btn-sm {{ 'btn-outline-danger' if u.active else 'btn-success' }}">{{ 'Deactivate account' if u.active else 'Activate account' }}</button></form>
+    </div>
+    <form method="post" action="{{ url_for('admin.customer_wallet', user_id=u.id) }}" class="card-soft p-4 mb-3">{{ csrf }}
+      <h2 class="h6 fw-bold">Add wallet credits (demo)</h2>
+      <input class="form-control form-control-sm mb-2" type="number" name="amount" min="1" max="5000" step="1" placeholder="Amount ₹" required>
+      <input class="form-control form-control-sm mb-2" name="note" placeholder="Reason (e.g. late delivery goodwill)" required>
+      <button class="btn btn-sm btn-success">Add credits</button>
+    </form>
+    <div class="card-soft p-4"><h2 class="h6 fw-bold">Addresses</h2>{% for a in u.addresses %}<div class="small border-bottom py-1"><strong>{{ a.label }}</strong> · {{ a.one_line }}</div>{% else %}<div class="small text-muted">None</div>{% endfor %}</div>
+  </div>
+  <div class="col-lg-8">
+    <div class="table-card mb-3"><div class="p-3 fw-bold">Order history</div><div class="table-responsive"><table class="table table-sm table-hover">
+      <thead><tr><th>Order</th><th>Date</th><th>Total</th><th>Status</th></tr></thead>
+      <tbody>{% for o in u.orders %}<tr onclick="location.href='{{ url_for('admin.order_detail', order_id=o.id) }}'" style="cursor:pointer"><td class="order-no fw-600">{{ o.order_number }}</td><td class="small">{{ o.created_at|dt }}</td><td>{{ o.total|inr }}</td><td>{{ status_badge(o) }}</td></tr>{% else %}<tr><td colspan="4" class="text-muted text-center">No orders.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+    <div class="table-card mb-3"><div class="p-3 fw-bold">Subscriptions</div><div class="table-responsive"><table class="table table-sm">
+      <thead><tr><th>#</th><th>Plan</th><th>Period</th><th>Status</th><th>Remaining</th><th>Paid</th></tr></thead>
+      <tbody>{% for s in u.subscriptions %}<tr><td><a href="{{ url_for('admin.subscription_detail', sub_id=s.id) }}">{{ s.id }}</a></td><td>{{ s.plan_name }}</td><td class="small">{{ s.start_date.strftime('%d %b') }}–{{ s.end_date.strftime('%d %b') }}</td><td>{{ s.status }}</td><td>{{ s.remaining_meals }}</td><td>{{ s.price_paid|inr }}</td></tr>{% else %}<tr><td colspan="6" class="text-muted text-center">None.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+    <div class="card-soft p-4"><h2 class="h6 fw-bold">Feedback</h2>{% for r in u.reviews %}<div class="small border-bottom py-2"><span class="text-warning">{{ '★' * r.rating }}</span> {{ r.comment }} <span class="text-muted">· {{ r.created_at|dt('%d %b') }}</span></div>{% else %}<div class="small text-muted">No feedback.</div>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

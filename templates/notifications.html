@@ -1,0 +1,14 @@
+{% extends "admin/base.html" if current_user.is_admin else ("kitchen/base.html" if current_user.is_kitchen else "base.html") %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width:720px">
+  <h1 class="h3 fw-bold mb-3">Notifications</h1>
+  {% for n in items %}
+  <div class="card-soft p-3 mb-2 {{ 'border-warning' if not n.is_read }}">
+    <div class="d-flex justify-content-between"><span class="fw-600">{% if not n.is_read %}<span class="badge text-bg-warning me-1">New</span>{% endif %}{{ n.title }}</span><span class="small text-muted">{{ n.created_at|dt }}</span></div>
+    <div class="small">{{ n.message }}</div>
+    {% if n.link and n.link.startswith('/') %}<a class="small" href="{{ n.link }}">View →</a>{% endif %}
+  </div>
+  {% else %}<div class="empty card-soft"><div class="big">🔔</div><p class="mb-0">No notifications yet.</p></div>{% endfor %}
+</div>
+{% endblock %}

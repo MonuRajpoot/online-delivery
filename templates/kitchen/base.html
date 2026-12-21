@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% block body_class %}kitchen-body{% endblock %}
+{% block body %}
+{% set ep = request.endpoint or '' %}
+<nav class="navbar navbar-expand kitchen-nav border-bottom sticky-top py-2">
+  <div class="container-fluid px-3 flex-wrap gap-2">
+    <a class="brand-logo" href="{{ url_for('kitchen.dashboard') }}"><span class="mark"><i class="fa-solid fa-fire-burner"></i></span><span>Kitchen<small>DYNAMIC TIFFIN</small></span></a>
+    <ul class="navbar-nav gap-1 k-links">
+      <li class="nav-item"><a class="nav-link px-3 rounded-3 {{ 'active fw-bold text-brand' if ep == 'kitchen.dashboard' }}" href="{{ url_for('kitchen.dashboard') }}"><i class="fa-solid fa-table-columns me-1"></i>Orders</a></li>
+      <li class="nav-item"><a class="nav-link px-3 rounded-3 {{ 'active fw-bold text-brand' if ep == 'kitchen.delivery_queue' }}" href="{{ url_for('kitchen.delivery_queue') }}"><i class="fa-solid fa-motorcycle me-1"></i>Dispatch</a></li>
+      <li class="nav-item"><a class="nav-link px-3 rounded-3 {{ 'active fw-bold text-brand' if ep == 'kitchen.availability' }}" href="{{ url_for('kitchen.availability') }}"><i class="fa-solid fa-toggle-on me-1"></i>Availability</a></li>
+      {% if current_user.is_admin %}<li class="nav-item"><a class="nav-link px-3" href="{{ url_for('admin.dashboard') }}"><i class="fa-solid fa-gauge me-1"></i>Admin</a></li>{% endif %}
+    </ul>
+    <div class="d-flex align-items-center gap-2 ms-auto">
+      <span class="small text-muted d-none d-md-inline">{{ current_user.name }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-light" aria-label="Log out"><i class="fa-solid fa-arrow-right-from-bracket"></i><span class="d-none d-sm-inline"> Log out</span></button></form>
+    </div>
+  </div>
+</nav>
+{% with flash_class='container-fluid px-3 mt-3' %}{% include "partials/flashes.html" %}{% endwith %}
+<main class="container-fluid px-3 py-3">{% block content %}{% endblock %}</main>
+{% endblock %}

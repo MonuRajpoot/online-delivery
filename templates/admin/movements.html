@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% from "partials/macros.html" import pager %}
+{% block title %}Stock movements · Admin{% endblock %}
+{% block page_title %}Stock movement history{% endblock %}
+{% block content %}
+<a href="{{ url_for('admin.inventory_list') }}" class="small"><i class="fa-solid fa-arrow-left"></i> Inventory</a>
+<div class="d-flex flex-wrap gap-1 my-2">
+  <a class="btn btn-sm {{ 'btn-success' if not current else 'btn-light' }}" href="{{ url_for('admin.inventory_movements') }}">All</a>
+  {% for t in types %}<a class="btn btn-sm {{ 'btn-success' if current == t else 'btn-light' }}" href="{{ url_for('admin.inventory_movements', type=t) }}">{{ t|title }}</a>{% endfor %}
+  <a class="btn btn-sm btn-outline-success ms-auto" href="{{ url_for('admin.report_export', kind='stock_movements', period='last90') }}"><i class="fa-solid fa-file-csv"></i> Export 90 days</a>
+</div>
+<div class="table-card"><div class="table-responsive"><table class="table table-sm">
+  <thead><tr><th>When</th><th>Ingredient</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Balance</th><th class="text-end">Total cost</th><th>Order</th><th>Note</th><th>By</th></tr></thead>
+  <tbody>{% for m in pagination.items %}<tr><td class="small">{{ m.created_at|dt('%d %b %y %I:%M %p') }}</td><td>{{ m.inventory_item.name }}</td><td><span class="badge text-bg-light">{{ m.movement_type }}</span></td>
+    <td class="text-end {{ 'text-green' if m.change > 0 else 'text-danger' }}">{{ '+' if m.change > 0 }}{{ m.change.normalize() }} {{ m.inventory_item.unit }}</td><td class="text-end">{{ m.balance_after.normalize() }}</td>
+    <td class="text-end">{{ m.total_cost|inr if m.total_cost is not none else '' }}</td><td class="small">{% if m.order %}<a href="{{ url_for('admin.order_detail', order_id=m.order_id) }}">{{ m.order.order_number }}</a>{% endif %}</td><td class="small">{{ m.note or '' }}</td><td class="small">{{ m.created_by.name if m.created_by else '' }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{{ pager(pagination, 'admin.inventory_movements', request.args) }}
+{% endblock %}

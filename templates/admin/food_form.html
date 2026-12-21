@@ -1,0 +1,90 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ 'Edit ' ~ item.name if item else 'New food item' }} · Admin{% endblock %}
+{% block page_title %}{{ 'Edit food item' if item else 'Add food item' }}{% endblock %}
+{% block content %}
+{% set f = form if form else {} %}
+{% macro v(name, default='') -%}{{ f.get(name) if f.get(name) is not none else default }}{%- endmacro %}
+{% set portions = {} %}{% if item %}{% for p in item.portions %}{% set _ = portions.update({p.name: p}) %}{% endfor %}{% endif %}
+<a href="{{ url_for('admin.food_list') }}" class="small"><i class="fa-solid fa-arrow-left"></i> All items</a>
+<form method="post" enctype="multipart/form-data" class="row g-3 mt-1">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="col-lg-8">
+    <div class="card-soft p-4 mb-3">
+      <h2 class="h6 fw-bold">Basic details</h2>
+      <div class="row g-3">
+        <div class="col-md-7"><label class="form-label">Name</label><input class="form-control" name="name" required maxlength="100" value="{{ v('name', item.name if item else '') }}"></div>
+        <div class="col-md-5"><label class="form-label">Category</label><select class="form-select" name="category_id" required>{% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if (item and item.category_id == c.id) or f.get('category_id') == c.id|string }}>{{ c.name }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2" maxlength="500">{{ v('description', item.description if item else '') }}</textarea></div>
+        <div class="col-md-4"><label class="form-label">Price (Regular) ₹</label><input class="form-control" name="price" type="number" min="0" step="0.01" required value="{{ v('price', item.price if item else '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Portion size</label><input class="form-control" name="portion_size" maxlength="60" placeholder="e.g. 150 ml bowl" value="{{ v('portion_size', item.portion_size if item else '') }}"></div>
+        <div class="col-md-4"><label class="form-label">Prep time (min)</label><input class="form-control" name="prep_time_minutes" type="number" min="0" max="240" required value="{{ v('prep_time_minutes', item.prep_time_minutes if item else 15) }}"></div>
+        <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_veg" id="is_veg" {{ 'checked' if (item.is_veg if item else True) }}><label class="form-check-label" for="is_veg">Vegetarian</label></div></div>
+        <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_available" id="is_available" {{ 'checked' if (item.is_available if item else True) }}><label class="form-check-label" for="is_available">Available</label></div></div>
+        <div class="col-md-4"><label class="form-label small">Sort order</label><input class="form-control form-control-sm" name="sort_order" type="number" min="0" value="{{ v('sort_order', item.sort_order if item else 0) }}"></div>
+      </div>
+    </div>
+
+    <div class="card-soft p-4 mb-3">
+      <div class="d-flex justify-content-between align-items-center"><h2 class="h6 fw-bold mb-0">Portion pricing</h2>
+        <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" name="has_portions" id="has_portions" {{ 'checked' if (item and item.has_portions) }}><label class="form-check-label" for="has_portions">Offer Small / Large</label></div></div>
+      <p class="small text-muted">Regular uses the main price. Quantity factor scales ingredient usage for inventory (Regular = 1).</p>
+      <div class="row g-2" id="portionRows">
+        {% for name, factor in [('Small', '0.7'), ('Large', '1.5')] %}
+        {% set p = portions.get(name) %}
+        <div class="col-md-6"><div class="border rounded-3 p-2 bg-white">
+          <div class="fw-600 small mb-1">{{ name }}</div>
+          <div class="input-group input-group-sm mb-1"><span class="input-group-text">₹</span><input class="form-control" type="number" min="0" step="0.01" name="{{ name|lower }}_price" value="{{ v(name|lower ~ '_price', p.price if p else '') }}" placeholder="Price"></div>
+          <div class="input-group input-group-sm"><span class="input-group-text">× qty</span><input class="form-control" type="number" min="0.1" step="0.05" name="{{ name|lower }}_factor" value="{{ v(name|lower ~ '_factor', p.quantity_factor.normalize() if p else factor) }}"></div>
+        </div></div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card-soft p-4 mb-3">
+      <h2 class="h6 fw-bold">Recipe (per Regular portion) &amp; costing</h2>
+      <p class="small text-muted">Ingredients used for one Regular portion. Confirmed orders deduct these from inventory, and ingredient cost = quantity × latest purchase price.</p>
+      <div id="recipeRows">
+        {% set rows = item.recipe if item else [] %}
+        {% for ri in rows %}
+        <div class="row g-2 mb-2 recipe-row">
+          <div class="col-7"><select class="form-select form-select-sm" name="recipe_item"><option value="">—</option>{% for ing in ingredients %}<option value="{{ ing.id }}" {{ 'selected' if ing.id == ri.inventory_item_id }}>{{ ing.name }} ({{ ing.unit }} · {{ ing.purchase_price|inr }})</option>{% endfor %}</select></div>
+          <div class="col-4"><input class="form-control form-control-sm" name="recipe_qty" type="number" step="0.001" min="0" value="{{ ri.quantity.normalize() }}"></div>
+          <div class="col-1"><button type="button" class="btn btn-sm btn-light text-danger" onclick="this.closest('.recipe-row').remove()">×</button></div>
+        </div>
+        {% endfor %}
+      </div>
+      <template id="recipeTpl"><div class="row g-2 mb-2 recipe-row">
+        <div class="col-7"><select class="form-select form-select-sm" name="recipe_item"><option value="">— choose ingredient —</option>{% for ing in ingredients %}<option value="{{ ing.id }}">{{ ing.name }} ({{ ing.unit }} · {{ ing.purchase_price|inr }})</option>{% endfor %}</select></div>
+        <div class="col-4"><input class="form-control form-control-sm" name="recipe_qty" type="number" step="0.001" min="0" placeholder="Qty in unit"></div>
+        <div class="col-1"><button type="button" class="btn btn-sm btn-light text-danger" onclick="this.closest('.recipe-row').remove()">×</button></div>
+      </div></template>
+      <button type="button" class="btn btn-sm btn-soft" onclick="document.getElementById('recipeRows').append(document.getElementById('recipeTpl').content.cloneNode(true))"><i class="fa-solid fa-plus"></i> Add ingredient</button>
+      <div class="row g-3 mt-2">
+        <div class="col-md-6"><label class="form-label">Packaging cost / unit ₹</label><input class="form-control" type="number" min="0" step="0.01" name="packaging_cost" value="{{ v('packaging_cost', item.packaging_cost if item else '0') }}"></div>
+        <div class="col-md-6"><label class="form-label">Est. preparation cost / unit ₹</label><input class="form-control" type="number" min="0" step="0.01" name="prep_cost" value="{{ v('prep_cost', item.prep_cost if item else '0') }}"><div class="form-text">Labour + gas estimate.</div></div>
+      </div>
+      {% if item %}
+      <div class="bg-brand-soft rounded-3 p-3 mt-3 small">
+        Ingredient cost <strong>{{ item.ingredient_cost|inr }}</strong> + packaging <strong>{{ item.packaging_cost|inr }}</strong> + prep <strong>{{ item.prep_cost|inr }}</strong>
+        = variable cost <strong>{{ item.variable_cost|inr }}</strong> · Gross margin = {{ item.price|inr }} − {{ item.variable_cost|inr }} = <strong class="{{ 'text-danger' if item.gross_margin < 0 else 'text-green' }}">{{ item.gross_margin|inr }} ({{ item.margin_pct }}%)</strong>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-soft p-4 mb-3">
+      <h2 class="h6 fw-bold">Image</h2>
+      <img src="{{ url_for('static', filename=(item.image if item and item.image else 'images/placeholder.svg')) }}" class="rounded-3 mb-2 w-100" style="aspect-ratio:4/3;object-fit:cover" alt="">
+      <input class="form-control" type="file" name="image" accept=".png,.jpg,.jpeg,.webp">
+      <div class="form-text">PNG, JPG or WEBP, max 2 MB.</div>
+    </div>
+    <div class="card-soft p-4 mb-3">
+      <h2 class="h6 fw-bold">Scheduled availability</h2>
+      <p class="small text-muted">Optional: the item is orderable only within these dates.</p>
+      <label class="form-label small">Available from</label><input class="form-control mb-2" type="date" name="available_from" value="{{ v('available_from', item.available_from.isoformat() if item and item.available_from else '') }}">
+      <label class="form-label small">Available until</label><input class="form-control" type="date" name="available_until" value="{{ v('available_until', item.available_until.isoformat() if item and item.available_until else '') }}">
+    </div>
+    <button class="btn btn-primary btn-lg w-100"><i class="fa-solid fa-floppy-disk me-1"></i>Save item</button>
+  </div>
+</form>
+{% endblock %}

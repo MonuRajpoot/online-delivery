@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% from "partials/macros.html" import status_badge %}
+{% block title %}My Account · {{ business_name }}{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<div class="container py-4">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    <div class="avatar fs-4" style="width:56px;height:56px">{{ current_user.first_name[:1]|upper }}</div>
+    <div><h1 class="h3 fw-bold mb-0">{{ current_user.name }}</h1><div class="small text-muted">{{ current_user.email }} · {{ current_user.phone }}</div></div>
+  </div>
+  <ul class="nav nav-pills mb-3 gap-1 flex-nowrap overflow-auto">
+    {% for k, label, icon in [('info','Profile','fa-user'),('addresses','Addresses','fa-location-dot'),('orders','Orders','fa-receipt'),('subscriptions','Subscriptions','fa-calendar-check'),('wallet','Wallet','fa-wallet'),('offers','Offers','fa-ticket'),('feedback','Feedback','fa-comment')] %}
+    <li class="nav-item"><a class="nav-link text-nowrap {{ 'active' if tab == k }}" href="{{ url_for('customer.profile', tab=k) }}"><i class="fa-solid {{ icon }} me-1"></i>{{ label }}</a></li>{% endfor %}
+    <li class="nav-item"><a class="nav-link text-nowrap" href="{{ url_for('customer.favorites') }}"><i class="fa-solid fa-heart me-1"></i>Favourites</a></li>
+  </ul>
+
+  {% if tab == 'info' or tab == 'password' %}
+  <div class="row g-3">
+    <div class="col-md-6"><form method="post" class="card-soft p-4">{{ csrf }}<input type="hidden" name="form" value="info">
+      <h2 class="h5 fw-bold">Personal information</h2>
+      <label class="form-label">Name</label><input class="form-control mb-2" name="name" value="{{ current_user.name }}" required maxlength="120">
+      <label class="form-label">Mobile number</label><input class="form-control mb-2" name="phone" value="{{ current_user.phone or '' }}" required>
+      <label class="form-label">Email</label><input class="form-control mb-3" value="{{ current_user.email }}" disabled>
+      <button class="btn btn-primary">Save</button></form></div>
+    <div class="col-md-6"><form method="post" class="card-soft p-4">{{ csrf }}<input type="hidden" name="form" value="password">
+      <h2 class="h5 fw-bold">Change password</h2>
+      <input type="password" class="form-control mb-2" name="current_password" placeholder="Current password" required autocomplete="current-password">
+      <input type="password" class="form-control mb-2" name="new_password" placeholder="New password (8+ chars, letter & number)" required autocomplete="new-password">
+      <input type="password" class="form-control mb-3" name="confirm_password" placeholder="Confirm new password" required autocomplete="new-password">
+      <button class="btn btn-outline-primary">Update password</button></form></div>
+  </div>
+
+  {% elif tab == 'addresses' %}
+  <div class="row g-3">
+    {% for a in current_user.addresses %}
+    <div class="col-md-6"><div class="card-soft p-3 h-100">
+      <div class="d-flex justify-content-between"><span class="fw-bold">{{ a.label }} {% if a.is_default %}<span class="badge text-bg-success">Default</span>{% endif %}</span>
+        <div class="d-flex gap-1">
+          {% if not a.is_default %}<form method="post" action="{{ url_for('customer.default_address', addr_id=a.id) }}">{{ csrf }}<button class="btn btn-sm btn-link">Make default</button></form>{% endif %}
+          <form method="post" action="{{ url_for('customer.delete_address', addr_id=a.id) }}" data-confirm="Delete this address?" data-danger="1">{{ csrf }}<button class="btn btn-sm btn-link text-danger">Delete</button></form>
+        </div></div>
+      <div class="small">{{ a.recipient_name }} · {{ a.phone }}</div><div class="small text-muted">{{ a.one_line }}</div>
+    </div></div>
+    {% else %}<div class="col-12"><div class="empty card-soft py-4"><p class="mb-0">No saved addresses yet.</p></div></div>{% endfor %}
+  </div>
+  <form method="post" action="{{ url_for('customer.add_address') }}" class="card-soft p-4 mt-3">{{ csrf }}
+    <h2 class="h5 fw-bold">Add an address</h2>
+    <div class="row g-2">
+      <div class="col-md-3"><input class="form-control" name="label" placeholder="Label (Home, PG, Office)" maxlength="40"></div>
+      <div class="col-md-5"><input class="form-control" name="recipient_name" placeholder="Recipient name" value="{{ current_user.name }}"></div>
+      <div class="col-md-4"><input class="form-control" name="phone" placeholder="Phone" value="{{ current_user.phone or '' }}"></div>
+      <div class="col-md-6"><input class="form-control" name="line1" placeholder="Flat / PG, street, sector" required></div>
+      <div class="col-md-3"><input class="form-control" name="landmark" placeholder="Landmark"></div>
+      <div class="col-md-3"><input class="form-control" name="pincode" placeholder="Pincode" required inputmode="numeric" maxlength="6"></div>
+      <div class="col-12 d-flex justify-content-between align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" name="is_default" id="isdef"><label class="form-check-label" for="isdef">Make default</label></div><button class="btn btn-primary">Save address</button></div>
+    </div>
+    <p class="small text-muted mt-2 mb-0">We deliver to: {% for z in zones %}{{ z.pincode_list|join(', ') }}{{ ', ' if not loop.last }}{% endfor %}</p>
+  </form>
+
+  {% elif tab == 'orders' %}
+  <div class="vstack gap-2">
+    {% for o in recent_orders %}
+    <div class="card-soft p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <a href="{{ url_for('customer.order_detail', order_id=o.id) }}" class="text-reset"><div class="fw-bold">{{ o.order_number }}</div><div class="small text-muted">{{ o.created_at|dt }} · {{ o.total|inr }}</div></a>
+      <div class="d-flex gap-2 align-items-center">{{ status_badge(o) }}
+        {% if not o.is_subscription %}<form method="post" action="{{ url_for('customer.reorder', order_id=o.id) }}">{{ csrf }}<button class="btn btn-sm btn-soft">Repeat</button></form>{% endif %}</div>
+    </div>
+    {% else %}<div class="empty card-soft"><p class="mb-0">No orders yet.</p></div>{% endfor %}
+    <a class="btn btn-link" href="{{ url_for('customer.orders') }}">View all orders →</a>
+  </div>
+
+  {% elif tab == 'subscriptions' %}
+  {% for s in active_subs %}
+  <a href="{{ url_for('customer.subscription_detail', sub_id=s.id) }}" class="card-soft p-3 d-block text-reset mb-2"><span class="fw-bold">{{ s.plan_name }}</span> · {{ s.status }} · {{ s.remaining_meals }} meals left (until {{ s.end_date.strftime('%d %b') }})</a>
+  {% else %}<div class="empty card-soft"><p>No active subscriptions.</p><a class="btn btn-primary" href="{{ url_for('customer.subscriptions') }}">Browse plans</a></div>{% endfor %}
+
+  {% elif tab == 'wallet' %}
+  <div class="card-soft p-4 mb-3 d-flex justify-content-between align-items-center"><div><div class="text-muted small">Wallet balance (demo credits ledger)</div><div class="price" style="font-size:2rem">{{ current_user.wallet_balance|inr }}</div></div><i class="fa-solid fa-wallet fa-2x text-green"></i></div>
+  <p class="small text-muted">Credits come from refunds of cancelled prepaid orders and goodwill credits from our team. They can be used at checkout. This prototype does not support adding money to the wallet.</p>
+  <div class="table-card"><div class="table-responsive"><table class="table"><thead><tr><th>Date</th><th>Description</th><th class="text-end">Amount</th><th class="text-end">Balance</th></tr></thead><tbody>
+    {% for t in current_user.wallet_transactions %}<tr><td class="small">{{ t.created_at|dt }}</td><td>{{ t.description }}</td><td class="text-end {{ 'text-green' if t.amount > 0 else 'text-danger' }}">{{ t.amount|inr }}</td><td class="text-end">{{ t.balance_after|inr }}</td></tr>
+    {% else %}<tr><td colspan="4" class="text-center text-muted py-4">No transactions yet.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+
+  {% elif tab == 'offers' %}
+  <div class="row g-3">
+    {% for c in coupons %}
+    <div class="col-md-6 col-lg-4"><div class="card-soft p-3 h-100 border-2" style="border-style:dashed">
+      <div class="d-flex justify-content-between"><span class="fw-bold fs-5 text-brand">{{ c.code }}</span><span class="badge text-bg-light">{{ c.label }}</span></div>
+      <div class="small">{{ c.description }}</div>
+      <div class="small text-muted mt-1">{% if c.min_order_value > 0 %}Min {{ c.min_order_value|inr }} · {% endif %}{% if c.expires_at %}Valid till {{ c.expires_at.strftime('%d %b %Y') }}{% endif %}{% if c.applies_to == 'subscriptions' %} · Subscriptions only{% endif %}{% if c.new_customers_only %} · First order only{% endif %}</div>
+    </div></div>
+    {% else %}<div class="col-12"><div class="empty card-soft"><p class="mb-0">No offers right now.</p></div></div>{% endfor %}
+  </div>
+
+  {% elif tab == 'feedback' %}
+  <div class="row g-3">
+    <div class="col-md-5"><form method="post" action="{{ url_for('customer.feedback') }}" class="card-soft p-4">{{ csrf }}
+      <h2 class="h5 fw-bold">Share feedback</h2>
+      <select name="rating" class="form-select mb-2">{% for r in range(5, 0, -1) %}<option value="{{ r }}">{{ '★' * r }} ({{ r }})</option>{% endfor %}</select>
+      <textarea name="comment" class="form-control mb-2" rows="3" required maxlength="1000" placeholder="Tell us what you liked or what we can improve"></textarea>
+      <button class="btn btn-primary">Send feedback</button></form></div>
+    <div class="col-md-7">
+      <h2 class="h6 fw-bold">Your feedback history</h2>
+      {% for r in current_user.reviews %}
+      <div class="card-soft p-3 mb-2"><div class="d-flex justify-content-between"><span class="text-warning">{% for i in range(r.rating) %}<i class="fa-solid fa-star"></i>{% endfor %}</span><span class="small text-muted">{{ r.created_at|dt }}{% if r.order %} · {{ r.order.order_number }}{% endif %}</span></div>
+        <div>{{ r.comment }}</div>{% if r.admin_reply %}<div class="small bg-brand-soft p-2 rounded-3 mt-2"><strong>Our reply:</strong> {{ r.admin_reply }}</div>{% endif %}</div>
+      {% else %}<p class="text-muted">No feedback yet.</p>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

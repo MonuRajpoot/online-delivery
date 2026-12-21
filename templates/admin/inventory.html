@@ -1,0 +1,52 @@
+{% extends "admin/base.html" %}
+{% block title %}Inventory · Admin{% endblock %}
+{% block page_title %}Ingredient inventory{% endblock %}
+{% block content %}
+{% set csrf %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endset %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="label">Ingredients</div><div class="value">{{ items|length }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="label">Low-stock alerts</div><div class="value {{ 'text-danger' if low }}">{{ low|length }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card"><div class="label">Stock value (at purchase price)</div><div class="value">{{ total_value|inr }}</div></div></div>
+  <div class="col-6 col-md-3 d-flex align-items-center gap-2"><a class="btn btn-light w-100" href="{{ url_for('admin.inventory_movements') }}">Movement history</a></div>
+</div>
+{% if low %}<div class="alert alert-danger rounded-4 border-0"><i class="fa-solid fa-triangle-exclamation me-2"></i><strong>Low stock:</strong> {% for i in low %}{{ i.name }} ({{ i.quantity.normalize() }} {{ i.unit }}){{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+<div class="alert alert-light border rounded-4 small"><i class="fa-solid fa-circle-info me-1"></i><strong>How usage is calculated:</strong> each food item has a recipe per Regular portion. When the kitchen <em>accepts</em> an order, stock is reduced by recipe qty × portion factor × quantity (packages use their items' recipes). Cancelling an accepted order returns the stock.</div>
+
+<div class="table-card mb-3"><div class="table-responsive"><table class="table table-hover align-middle">
+  <thead><tr><th>Ingredient</th><th>In stock</th><th>Min level</th><th>Purchase price</th><th>Supplier</th><th>Last updated</th><th style="min-width:330px">Quick stock action</th></tr></thead>
+  <tbody>{% for i in items %}
+  <tr class="{{ 'table-danger' if i.is_low }}">
+    <td><a class="fw-600" href="{{ url_for('admin.inventory_detail', item_id=i.id) }}">{{ i.name }}</a></td>
+    <td class="fw-600 {{ 'text-danger' if i.is_low }}">{{ i.quantity.normalize() }} {{ i.unit }}{% if i.quantity < 0 %} <span class="badge text-bg-danger">shortage</span>{% endif %}</td>
+    <td>{{ i.min_level.normalize() }} {{ i.unit }}</td><td>{{ i.purchase_price|inr }}/{{ i.unit }}</td><td class="small">{{ i.supplier or '—' }}</td><td class="small">{{ i.updated_at|dt('%d %b, %I:%M %p') }}</td>
+    <td><form method="post" action="{{ url_for('admin.inventory_movement', item_id=i.id) }}" class="d-flex gap-1">{{ csrf }}
+      <select name="action" class="form-select form-select-sm" style="max-width:120px"><option value="purchase">+ Purchase</option><option value="wastage">− Wastage</option><option value="adjustment">− Adjust</option><option value="count">= Set count</option></select>
+      <input name="quantity" type="number" step="0.001" min="0" class="form-control form-control-sm" placeholder="Qty" required style="max-width:80px">
+      <input name="unit_price" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="₹/{{ i.unit }}" value="{{ i.purchase_price }}" style="max-width:85px" title="Unit price (purchases)">
+      <button class="btn btn-sm btn-success">Save</button></form></td>
+  </tr>{% endfor %}</tbody>
+</table></div></div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <form method="post" action="{{ url_for('admin.inventory_save') }}" class="card-soft p-4">{{ csrf }}
+      <h2 class="h6 fw-bold">Add ingredient</h2>
+      <div class="row g-2">
+        <div class="col-8"><input class="form-control form-control-sm" name="name" placeholder="Name" required></div>
+        <div class="col-4"><select class="form-select form-select-sm" name="unit">{% for u in ['kg','litre','piece','pack','dozen'] %}<option>{{ u }}</option>{% endfor %}</select></div>
+        <div class="col-4"><input class="form-control form-control-sm" type="number" step="0.001" min="0" name="opening_qty" placeholder="Opening qty"></div>
+        <div class="col-4"><input class="form-control form-control-sm" type="number" step="0.001" min="0" name="min_level" placeholder="Min level" required></div>
+        <div class="col-4"><input class="form-control form-control-sm" type="number" step="0.01" min="0" name="purchase_price" placeholder="₹ / unit" required></div>
+        <div class="col-12"><input class="form-control form-control-sm" name="supplier" placeholder="Supplier"></div>
+        <div class="col-12"><button class="btn btn-sm btn-primary">Add ingredient</button></div>
+      </div>
+    </form>
+  </div>
+  <div class="col-lg-7">
+    <div class="table-card"><div class="p-3 fw-bold d-flex justify-content-between">Recent stock movements <a class="small fw-normal" href="{{ url_for('admin.inventory_movements') }}">All</a></div><div class="table-responsive"><table class="table table-sm">
+      <thead><tr><th>When</th><th>Ingredient</th><th>Type</th><th class="text-end">Change</th><th class="text-end">Cost</th></tr></thead>
+      <tbody>{% for m in recent %}<tr><td class="small">{{ m.created_at|dt('%d %b %I:%M %p') }}</td><td>{{ m.inventory_item.name }}</td><td><span class="badge text-bg-light">{{ m.movement_type }}</span></td><td class="text-end {{ 'text-green' if m.change > 0 else 'text-danger' }}">{{ '+' if m.change > 0 }}{{ m.change.normalize() }}</td><td class="text-end">{{ m.total_cost|inr if m.total_cost is not none else '' }}</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+  </div>
+</div>
+{% endblock %}
