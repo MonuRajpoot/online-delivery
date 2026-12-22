@@ -8,12 +8,12 @@ from werkzeug.security import check_password_hash
 from extensions import db
 from models import (Address, Coupon, DailySpecial, DeliveryZone, FavouriteMeal, FoodCategory, FoodItem, MealPackage,
                     Notification, Order, Review, Subscription, SubscriptionMeal, SubscriptionPlan)
-from services import ordering, subscriptions as subs
+from services import ordering, recommend as rec, subscriptions as subs
 from services.menu import SORTS, search_menu
 from services.notifications import for_user
 from services.payments import demo_enabled
-from utils import (DINNER_SLOTS, LUNCH_SLOTS, TIME_SLOTS, ValidationError, checkbox, clean_phone, clean_pincode,
-                   clean_str, now_ist, parse_int, role_required, slot_start, today_ist)
+from utils import (DINNER_SLOTS, LUNCH_SLOTS, TIME_SLOTS, ValidationError, available_slots, checkbox, clean_phone,
+                   clean_pincode, clean_str, now_ist, parse_int, role_required, today_ist)
 
 bp = Blueprint("customer", __name__)
 customer_only = role_required("customer")
@@ -30,8 +30,22 @@ def index():
     categories = FoodCategory.query.filter_by(is_active=True).order_by(FoodCategory.sort_order).all()
     plans = SubscriptionPlan.query.filter_by(is_active=True).order_by(SubscriptionPlan.sort_order).all()
     reviews = Review.query.filter(Review.rating >= 4).order_by(Review.created_at.desc()).limit(3).all()
+    personal = None
+    if current_user.is_authenticated and current_user.is_customer:
+        profile = rec.Profile(current_user)
+        hour = now_ist().hour
+        personal = {
+            "greeting": "Good morning" if hour < 12 else ("Good afternoon" if hour < 17 else "Good evening"),
+            "meal": "lunch" if hour < 16 else "dinner",
+            "usuals": rec.usual_meals(current_user, today, profile=profile),
+            "picks": rec.for_you(current_user, today, profile=profile),
+            "budget": profile.typical_budget(),
+            "active": rec.active_order(current_user),
+            "favourites": current_user.favourites[:3],
+            "has_history": profile.has_history,
+        }
     return render_template("index.html", specials_today=specials_today, packages=packages, popular=popular,
-                           categories=categories, plans=plans, reviews=reviews)
+                           categories=categories, plans=plans, reviews=reviews, personal=personal)
 
 
 @bp.route("/menu")
@@ -94,23 +108,31 @@ def build_tiffin():
 @customer_only
 def cart():
     cart, q = ordering.cart_quote(current_user)
-    db.session.commit()
     coupons = Coupon.query.filter_by(is_active=True).filter(Coupon.applies_to.in_(("orders", "all"))).all()
     coupons = [c for c in coupons if not c.expires_at or c.expires_at >= today_ist()]
-    return render_template("cart.html", cart=cart, q=q, time_slots=TIME_SLOTS, coupons=coupons)
+    suggestions, hint = [], {"best": None, "near": None}
+    if cart.items:
+        profile = rec.Profile(current_user)
+        suggestions = rec.complete_meal(current_user, q["lines"], profile=profile)
+        hint = rec.coupon_hint(current_user, q["subtotal"], cart.coupon_code)
+    can_save = any(ci.kind == "item" for ci in cart.items)
+    db.session.commit()
+    return render_template("cart.html", cart=cart, q=q, time_slots=TIME_SLOTS, coupons=coupons,
+                           suggestions=suggestions, hint=hint, can_save=can_save,
+                           address=current_user.default_address)
 
 
-def _default_slot(day):
-    now = now_ist()
-    for key, _ in TIME_SLOTS:
-        if key == "ASAP":
-            if day == now.date() and 10 <= now.hour and (now.hour, now.minute) < (20, 30):
-                return key
-            continue
-        start = slot_start(day, key)
-        if start - now >= timedelta(minutes=30):
-            return key
-    return None
+@bp.route("/cart/save-combo", methods=["POST"])
+@customer_only
+def save_cart_combo():
+    try:
+        fav = ordering.cart_to_favourite(current_user, request.form.get("name"))
+        db.session.commit()
+        flash(f"Saved “{fav.name}”. Reorder it any time from Favourites.", "success")
+    except ValidationError as e:
+        db.session.rollback()
+        flash(str(e), "danger")
+    return redirect(url_for("customer.cart"))
 
 
 @bp.route("/checkout", methods=["GET", "POST"])
@@ -132,16 +154,26 @@ def checkout():
             db.session.rollback()
             flash(str(e), "danger")
     day = cart.scheduled_date if cart.scheduled_date and cart.scheduled_date >= today_ist() else today_ist()
-    default_slot = cart.time_slot or _default_slot(day)
-    if default_slot is None:
+    slots = available_slots(day)
+    if not any(ok for _, _, ok in slots):  # kitchen closed for today - offer tomorrow
         day = day + timedelta(days=1)
-        default_slot = _default_slot(day)
+        slots = available_slots(day)
+    open_keys = [k for k, _, ok in slots if ok]
+    default_slot = cart.time_slot if cart.time_slot in open_keys else (open_keys[0] if open_keys else None)
+    _, q = ordering.cart_quote(current_user)
+    # Remember how the customer paid last time (only methods that are still offered)
+    last = (Order.query.filter_by(user_id=current_user.id, is_subscription=False)
+            .order_by(Order.created_at.desc()).first())
+    offered = {"cod"} | ({"upi_demo", "online_demo"} if demo_enabled() else set())
+    if current_user.wallet_balance >= q["total"] > 0:
+        offered.add("wallet")
+    default_payment = last.payment_method if last and last.payment_method in offered else "cod"
     addr = current_user.default_address
-    _, q = ordering.cart_quote(current_user, pincode=addr.pincode if addr and cart.fulfilment_type == "delivery"
-                               else None)
+    default_phone = current_user.phone or (addr.phone if addr else "")
     db.session.commit()
-    return render_template("checkout.html", cart=cart, q=q, form=form, time_slots=TIME_SLOTS, default_day=day,
+    return render_template("checkout.html", cart=cart, q=q, form=form, slots=slots, default_day=day,
                            default_slot=default_slot, max_day=today_ist() + timedelta(days=7),
+                           default_payment=default_payment, default_phone=default_phone,
                            demo_enabled=demo_enabled(), zones=DeliveryZone.query.filter_by(is_active=True).all())
 
 
@@ -205,16 +237,26 @@ def retry_payment(order_id):
     return redirect(url_for("customer.order_detail", order_id=order.id))
 
 
-@bp.route("/orders/<int:order_id>/reorder", methods=["POST"])
+@bp.route("/orders/<int:order_id>/reorder", methods=["GET", "POST"])
 @customer_only
 def reorder(order_id):
+    """GET: preview what will be reordered at today's prices. POST: put it in the cart."""
     order = _own_order(order_id)
-    added, skipped = ordering.add_available_to_cart(current_user, ordering.lines_from_order(order))
+    if request.method == "GET":
+        cart = ordering.get_cart(current_user, create=False)
+        return render_template("reorder.html", order=order, preview=rec.reorder_preview(order),
+                               cart_count=cart.item_count if cart else 0)
+    replace = request.form.get("mode") == "replace"
+    added, skipped = ordering.reorder_into_cart(current_user, order, replace=replace)
     db.session.commit()
     if added:
-        flash(f"Added {len(added)} item(s) to your cart at today's prices.", "success")
+        flash(f"Added {len(added)} item(s) from {order.order_number} at today's prices.", "success")
+    else:
+        flash("Nothing from that order can be ordered right now.", "warning")
     for msg in skipped:
         flash(f"Skipped: {msg}", "warning")
+    if added and request.form.get("next") == "checkout":
+        return redirect(url_for("customer.checkout"))
     return redirect(url_for("customer.cart"))
 
 
@@ -309,6 +351,20 @@ def order_favourite(fav_id):
     for msg in skipped:
         flash(f"Skipped: {msg}", "warning")
     return redirect(url_for("customer.cart"))
+
+
+@bp.route("/favorites/<int:fav_id>/rename", methods=["POST"])
+@customer_only
+def rename_favourite(fav_id):
+    fav = _own_fav(fav_id)
+    try:
+        ordering.rename_favourite(current_user, fav, request.form.get("name"))
+        db.session.commit()
+        flash("Favourite renamed.", "success")
+    except ValidationError as e:
+        db.session.rollback()
+        flash(str(e), "danger")
+    return redirect(url_for("customer.favorites"))
 
 
 @bp.route("/favorites/<int:fav_id>/delete", methods=["POST"])

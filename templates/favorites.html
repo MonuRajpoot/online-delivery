@@ -7,13 +7,19 @@
     <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-soft"><i class="fa-solid fa-plus me-1"></i>Create in builder</a>
   </div>
   {% if not favs %}
-  <div class="empty card-soft"><div class="big">💛</div><p>No favourites yet. Build a tiffin and tap “Save as favourite”.</p></div>
+  <div class="empty card-soft"><div class="big">💛</div><p>No favourites yet. Save a combo from your cart, the tiffin builder or a past order to reorder it in one tap.</p>
+    <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-primary">Build a tiffin</a> <a href="{{ url_for('customer.orders') }}" class="btn btn-soft">Past orders</a></div>
   {% else %}
   <div class="row g-3">
     {% for row in favs %}{% set f = row.fav %}
     <div class="col-md-6 col-lg-4">
       <div class="card-soft p-4 h-100 d-flex flex-column">
-        <div class="d-flex justify-content-between"><h2 class="h5 fw-bold">{{ f.name }}</h2><span class="small text-muted">Ordered {{ f.times_ordered }}×</span></div>
+        <div class="d-flex justify-content-between gap-2"><h2 class="h5 fw-bold mb-1">{{ f.name }}</h2><span class="small text-muted text-nowrap">Ordered {{ f.times_ordered }}×</span></div>
+        <button type="button" class="btn btn-link btn-sm p-0 align-self-start small mb-2" data-bs-toggle="collapse" data-bs-target="#rename{{ f.id }}" aria-controls="rename{{ f.id }}" aria-expanded="false"><i class="fa-solid fa-i-cursor me-1"></i>Rename</button>
+        <form method="post" action="{{ url_for('customer.rename_favourite', fav_id=f.id) }}" class="collapse mb-2" id="rename{{ f.id }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="input-group input-group-sm"><input class="form-control" name="name" value="{{ f.name }}" maxlength="80" minlength="2" required aria-label="New name"><button class="btn btn-success">Save</button></div>
+        </form>
         <ul class="small ps-3 mb-2 flex-grow-1">{% for i in f.items %}<li>{{ i.quantity }} × {{ i.food_item.name }}{% if i.food_item.has_portions %} ({{ i.portion_name }}){% endif %}</li>{% endfor %}</ul>
         {% if f.notes %}<div class="small text-muted mb-2"><i class="fa-regular fa-note-sticky me-1"></i>{{ f.notes }}</div>{% endif %}
         {% if row.unavailable %}<div class="small text-danger mb-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>Unavailable now: {{ row.unavailable|join(', ') }} (will be skipped)</div>{% endif %}

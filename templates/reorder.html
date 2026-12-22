@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Reorder {{ order.order_number }} · {{ business_name }}{% endblock %}
+{% block content %}
+{% set pv = preview %}
+<div class="container py-4" style="max-width:760px">
+  <a href="{{ url_for('customer.order_detail', order_id=order.id) }}" class="small"><i class="fa-solid fa-arrow-left me-1"></i>Back to order</a>
+  <h1 class="h2 fw-bold mt-2 mb-1">Order again</h1>
+  <p class="text-muted">{{ order.order_number }} · {{ order.created_at|dt }} · {{ order.fulfilment_type|title }}. Everything is re-priced at today's menu prices.</p>
+
+  <div class="card-soft p-2 p-md-3 mb-3">
+    {% for r in pv.rows %}
+    <div class="d-flex align-items-center gap-3 p-2 {{ 'border-bottom' if not loop.last }} {{ 'opacity-50' if r.status == 'unavailable' }}">
+      <div class="flex-grow-1 min-w-0">
+        <div class="fw-600">{{ r.quantity }} × {{ r.name }}{% if r.portion and r.portion != 'Regular' %} <span class="small text-muted">({{ r.portion }})</span>{% endif %}</div>
+        {% if r.status == 'unavailable' %}<div class="small text-danger"><i class="fa-solid fa-ban me-1"></i>{{ r.reason }} - will be skipped</div>
+        {% elif r.status == 'up' %}<div class="small text-warning-emphasis"><i class="fa-solid fa-arrow-trend-up me-1"></i>Price went up from {{ r.then|inr }}</div>
+        {% elif r.status == 'down' %}<div class="small text-green"><i class="fa-solid fa-arrow-trend-down me-1"></i>Cheaper than last time ({{ r.then|inr }})</div>{% endif %}
+      </div>
+      <div class="text-end fw-600 text-nowrap">{{ (r.now * r.quantity)|inr if r.now is not none else '—' }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if pv.available %}
+  <div class="card-soft p-3 p-md-4">
+    <div class="summary-line"><span>Food total today</span><span class="fw-bold fs-5">{{ pv.now_total|inr }}</span></div>
+    {% if pv.now_total != pv.then_total %}<div class="summary-line small text-muted"><span>Food total last time</span><span>{{ pv.then_total|inr }}</span></div>{% endif %}
+    <p class="small text-muted mb-3">Delivery, coupons and the final amount are calculated at checkout.</p>
+    <form method="post" class="d-flex flex-wrap gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if cart_count %}
+      <div class="w-100 small mb-1"><i class="fa-solid fa-circle-info me-1 text-brand"></i>Your cart already has {{ cart_count }} item(s).</div>
+      <button class="btn btn-primary" name="mode" value="add"><i class="fa-solid fa-cart-plus me-1"></i>Add to my cart</button>
+      <button class="btn btn-outline-success" name="mode" value="replace"><i class="fa-solid fa-arrows-rotate me-1"></i>Replace my cart</button>
+      {% else %}
+      <button class="btn btn-primary btn-lg" name="next" value="checkout"><i class="fa-solid fa-bolt me-1"></i>Reorder &amp; checkout</button>
+      <button class="btn btn-soft btn-lg" name="next" value="cart">Review in cart</button>
+      {% endif %}
+    </form>
+  </div>
+  {% else %}
+  <div class="empty card-soft"><div class="big">🍽️</div><p>None of these items are on today's menu.</p>
+    <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-primary">Build a new tiffin</a></div>
+  {% endif %}
+</div>
+{% endblock %}

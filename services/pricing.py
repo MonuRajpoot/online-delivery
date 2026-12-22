@@ -199,21 +199,27 @@ def quote(user, raw_lines, fulfilment="delivery", pincode=None, coupon_code=None
         if strict:
             raise
         zone, charge, delivery_error = None, None, str(e)
+    fee_zone = zone
     if charge is None and fulfilment == "delivery":
         # Show the most common charge as an estimate until a pincode is known
         z = DeliveryZone.query.filter_by(is_active=True).order_by(DeliveryZone.delivery_charge).first()
         est = z.delivery_charge if z else ZERO
         if z and z.free_delivery_above is not None and after_discount >= z.free_delivery_above:
             est = ZERO
-        charge_display, charge_is_estimate = est, True
+        charge_display, charge_is_estimate, fee_zone = est, True, z
     else:
         charge_display, charge_is_estimate = (charge or ZERO), False
+    # How much more food would make delivery free (shown as a nudge, never applied automatically)
+    free_gap = None
+    if (fulfilment == "delivery" and not delivery_error and fee_zone is not None and charge_display > 0
+            and fee_zone.free_delivery_above is not None and after_discount < fee_zone.free_delivery_above):
+        free_gap = (fee_zone.free_delivery_above - after_discount).quantize(TWO)
     total = (after_discount + charge_display).quantize(TWO)
     return {
         "lines": lines, "errors": errors, "subtotal": subtotal.quantize(TWO), "discount": discount,
         "coupon": coupon, "coupon_error": coupon_error, "delivery_charge": charge_display,
         "delivery_is_estimate": charge_is_estimate, "delivery_error": delivery_error, "zone": zone,
-        "total": total, "item_count": sum(l["quantity"] for l in lines),
+        "total": total, "item_count": sum(l["quantity"] for l in lines), "free_delivery_gap": free_gap,
     }
 
 
@@ -226,6 +232,8 @@ def quote_to_json(q):
         "coupon_label": q["coupon"].label if q["coupon"] else None, "coupon_error": q["coupon_error"],
         "delivery_charge": str(q["delivery_charge"]), "delivery_is_estimate": q["delivery_is_estimate"],
         "delivery_error": q["delivery_error"], "total": str(q["total"]), "item_count": q["item_count"],
+        "free_delivery_gap": str(q["free_delivery_gap"]) if q.get("free_delivery_gap") is not None else None,
+        "zone_name": q["zone"].name if q.get("zone") else None,
     }
 
 

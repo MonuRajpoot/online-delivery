@@ -10,7 +10,7 @@
   <thead><tr><th>Special</th><th>Schedule</th><th>Price</th><th>Est. cost</th><th>Sold</th><th>Available</th><th></th></tr></thead>
   <tbody>{% for s in specials %}
   <tr class="{{ 'table-warning' if s.is_served_on(today) }}">
-    <td><div class="d-flex gap-2 align-items-center">{{ img(s.image, s.name, 'rounded-3')|replace('<img', '<img style="width:44px;height:44px;object-fit:cover"') }}<div><div class="fw-600">{{ s.name }}{% if s.is_served_on(today) %} <span class="badge text-bg-warning">Today</span>{% endif %}</div><div class="small text-muted">{{ s.description }}</div></div></div></td>
+    <td><div class="d-flex gap-2 align-items-center">{{ img(s.image, s.name, 'rounded-3', 'width:44px;height:44px;object-fit:cover;flex:none') }}<div><div class="fw-600">{{ s.name }}{% if s.is_served_on(today) %} <span class="badge text-bg-warning">Today</span>{% endif %}</div><div class="small text-muted">{{ s.description }}</div></div></div></td>
     <td>{{ s.schedule_label }}</td><td class="fw-600">{{ s.price|inr }}</td><td>{{ s.variable_cost|inr }}</td><td>{{ s.times_ordered }}</td>
     <td><form method="post" action="{{ url_for('admin.special_toggle', sp_id=s.id) }}">{{ csrf }}<button class="btn btn-sm {{ 'btn-success' if s.is_available else 'btn-outline-secondary' }}">{{ 'Available' if s.is_available else 'Unavailable' }}</button></form></td>
     <td class="text-nowrap"><a class="btn btn-sm btn-light" href="{{ url_for('admin.special_form', sp_id=s.id) }}"><i class="fa-solid fa-pen"></i></a>

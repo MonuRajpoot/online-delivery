@@ -226,6 +226,18 @@ def validate_slot(day, slot, now=None):
     return slot
 
 
+def available_slots(day, now=None):
+    """[(key, label, is_available)] for a date, using exactly the same rules as validate_slot."""
+    out = []
+    for key, label in TIME_SLOTS:
+        try:
+            validate_slot(day, key, now)
+            out.append((key, label, True))
+        except ValidationError:
+            out.append((key, label, False))
+    return out
+
+
 # --------------------------------------------------------------------------- auth
 def role_required(*roles):
     """Require login and one of the given roles. JSON requests get JSON errors."""

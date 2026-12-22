@@ -22,8 +22,28 @@
     $("#sCoupon").textContent = q.coupon ? `(${q.coupon})` : "";
     $("#sDelivery").textContent = DT.inr(q.delivery_charge);
     $("#sTotal").textContent = DT.inr(q.total);
+    $("#sEst").textContent = data.fulfilment_type === "takeaway" ? "(takeaway)"
+      : q.delivery_is_estimate ? "(estimate - exact at checkout)" : q.zone_name ? `(${q.zone_name})` : "";
+    const gap = $("#sFreeGap");
+    if (gap) {
+      gap.classList.toggle("d-none", !q.free_delivery_gap);
+      if (q.free_delivery_gap) gap.querySelector("[data-gap]").textContent = DT.inr(q.free_delivery_gap);
+    }
     if (q.coupon_error) DT.toast(q.coupon_error, "warning");
   }
+
+  // "Complete your meal" suggestions: add through the normal cart API, then reload so the bill,
+  // suggestions and coupon hints are all recomputed by the server.
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-cart-suggest]");
+    if (!btn) return;
+    await DT.withLoading(btn, async () => {
+      try {
+        await DT.api("/api/cart/add", { method: "POST", body: { lines: JSON.parse(btn.dataset.cartSuggest) } });
+        location.reload();
+      } catch (err) { DT.toast(err.message, "danger"); }
+    });
+  });
 
   root.addEventListener("click", async (e) => {
     const row = e.target.closest("[data-line]");

@@ -106,7 +106,12 @@ def clear_cart(cart):
 
 
 def cart_quote(user, pincode=None, strict=False):
+    """Price the cart. Delivery is priced for the customer's default address when no pincode is given,
+    so the cart shows the real charge instead of an estimate."""
     cart = get_cart(user)
+    if pincode is None and cart.fulfilment_type == "delivery":
+        addr = user.default_address
+        pincode = addr.pincode if addr else None
     day = cart.scheduled_date if cart.scheduled_date and cart.scheduled_date >= today_ist() else today_ist()
     return cart, pricing.quote(user, cart_lines(cart), cart.fulfilment_type, pincode, cart.coupon_code, day,
                                strict=strict)
@@ -477,6 +482,44 @@ def save_favourite(user, name, raw_lines, notes=None):
         raise ValidationError("Select at least one menu item to save.")
     db.session.add(fav)
     db.session.flush()
+    return fav
+
+
+def reorder_into_cart(user, order, replace=False):
+    """Put a past order back in the cart at today's prices. Returns (added_names, skipped_messages).
+
+    replace=True empties the cart first. When the cart starts empty it also takes the old order's
+    fulfilment type and kitchen notes, so a repeat order needs no re-entry."""
+    from services.recommend import reorder_preview
+    preview = reorder_preview(order)
+    cart = get_cart(user)
+    if replace:
+        clear_cart(cart)
+        db.session.flush()
+    if not cart.items:
+        cart.fulfilment_type = order.fulfilment_type
+        cart.notes = order.notes
+    added, skipped = add_available_to_cart(user, preview["lines"])
+    skipped = [f"{r['name']}: {r['reason']}" for r in preview["rows"] if r["status"] == "unavailable"] + skipped
+    return added, skipped
+
+
+def cart_to_favourite(user, name):
+    """Save the menu items currently in the cart as a named combo (packages/specials can't be customised)."""
+    cart = get_cart(user)
+    lines = [l for l in cart_lines(cart) if l["kind"] == "item"]
+    if not lines:
+        raise ValidationError("Only individual menu items can be saved as a combo - add some items first.")
+    return save_favourite(user, name, lines, cart.notes)
+
+
+def rename_favourite(user, fav, name):
+    name = clean_str(name, "Favourite name", max_len=80, min_len=2)
+    clash = FavouriteMeal.query.filter(FavouriteMeal.user_id == user.id, FavouriteMeal.name == name,
+                                       FavouriteMeal.id != fav.id).first()
+    if clash:
+        raise ValidationError("You already have a favourite with that name.")
+    fav.name = name
     return fav
 
 

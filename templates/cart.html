@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/macros.html" import img, veg %}
+{% from "partials/macros.html" import img, veg, rec_card %}
 {% block title %}Your Cart · {{ business_name }}{% endblock %}
 {% block content %}
 <div class="container py-4">
@@ -20,7 +20,7 @@
         {% set line = q.lines|selectattr('cart_item_id', 'equalto', ci.id)|first %}
         <div class="d-flex gap-3 align-items-center p-2 border-bottom {{ 'unavailable' if ci.id in errs }}" data-line="{{ ci.id }}">
           {% set obj = ci.food_item if ci.kind == 'item' else (ci.package if ci.kind == 'package' else ci.special) %}
-          {{ img(obj.image if obj else none, '', 'rounded-3') | replace('<img', '<img style="width:64px;height:64px;object-fit:cover"') }}
+          {{ img(obj.image if obj else none, '', 'rounded-3', 'width:64px;height:64px;object-fit:cover;flex:none') }}
           <div class="flex-grow-1 min-w-0">
             <div class="fw-600">{{ obj.name if obj else 'Item' }}
               {% if ci.kind == 'item' and ci.food_item.has_portions %}<span class="small text-muted">({{ ci.portion_name }})</span>{% endif %}
@@ -32,7 +32,24 @@
           <button class="btn btn-link text-danger p-0" data-del aria-label="Remove"><i class="fa-regular fa-trash-can"></i></button>
         </div>
         {% endfor %}
+        {% if can_save %}
+        <div class="d-flex justify-content-between align-items-center gap-2 px-2 pt-2 flex-wrap">
+          <span class="small text-muted">Order this often?</span>
+          <button class="btn btn-sm btn-link fw-600 p-0" type="button" data-bs-toggle="collapse" data-bs-target="#comboForm" aria-expanded="false" aria-controls="comboForm"><i class="fa-regular fa-heart me-1"></i>Save as a combo</button>
+        </div>
+        <form method="post" action="{{ url_for('customer.save_cart_combo') }}" class="collapse px-2 pt-2" id="comboForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="input-group input-group-sm"><input class="form-control" name="name" maxlength="80" minlength="2" required placeholder="e.g. Weekday lunch" aria-label="Combo name"><button class="btn btn-success">Save</button></div>
+          <div class="form-text">Saves the menu items and notes. Packages and specials aren't included. Reorder it in one tap from Favourites or the home page.</div>
+        </form>
+        {% endif %}
       </div>
+      {% if suggestions %}
+      <div class="card-soft p-3 mt-3">
+        <h2 class="h6 fw-bold mb-2"><i class="fa-solid fa-wand-magic-sparkles text-brand me-1"></i>Complete your meal</h2>
+        <div class="rec-grid" data-no-reveal>{% for r in suggestions %}{{ rec_card(r, 'data-cart-suggest') }}{% endfor %}</div>
+      </div>
+      {% endif %}
       <div class="card-soft p-3 mt-3">
         <div class="row g-3">
           <div class="col-md-6">
@@ -57,11 +74,19 @@
           {% if cart.coupon_code %}<button class="btn btn-outline-danger" id="couponRemove">Remove</button>{% else %}<button class="btn btn-success" id="couponApply">Apply</button>{% endif %}
         </div>
         {% if q.coupon_error %}<div class="small text-danger mb-2">{{ q.coupon_error }}</div>{% endif %}
+        {% if hint.best %}{% set c, amt = hint.best %}
+        <div class="nudge mb-2"><i class="fa-solid fa-tag"></i><span class="flex-grow-1"><b>{{ c.code }}</b> saves you {{ amt|inr }} on this order{{ ' - more than your current coupon' if cart.coupon_code }}.</span>
+          <button type="button" class="btn btn-sm btn-success" data-coupon="{{ c.code }}">Apply</button></div>
+        {% elif hint.near %}{% set c, gap = hint.near %}
+        <div class="nudge mb-2"><i class="fa-solid fa-tag"></i><span>Add {{ gap|inr }} more to unlock <b>{{ c.code }}</b>{% if c.description %}: {{ c.description }}{% endif %}</span></div>
+        {% endif %}
         {% if coupons %}<div class="small text-muted mb-3">Available: {% for c in coupons %}<button type="button" class="btn btn-sm btn-link p-0 me-2 fw-600" data-coupon="{{ c.code }}" title="{{ c.description }}">{{ c.code }}</button>{% endfor %}</div>{% endif %}
         <div class="summary-line"><span>Item total</span><span id="sSubtotal">{{ q.subtotal|inr }}</span></div>
         <div class="summary-line text-green"><span>Discount <span id="sCoupon">{{ ('(' ~ q.coupon.code ~ ')') if q.coupon else '' }}</span></span><span id="sDiscount">−{{ q.discount|inr }}</span></div>
-        <div class="summary-line"><span>Delivery charge <span class="small text-muted" id="sEst">{{ '(estimate - exact at checkout)' if q.delivery_is_estimate else '' }}</span></span><span id="sDelivery">{{ q.delivery_charge|inr }}</span></div>
+        <div class="summary-line"><span>Delivery charge <span class="small text-muted" id="sEst">{% if cart.fulfilment_type == 'takeaway' %}(takeaway){% elif q.delivery_is_estimate %}(estimate - exact at checkout){% elif address %}(to {{ address.label }}, {{ address.pincode }}){% endif %}</span></span><span id="sDelivery">{{ q.delivery_charge|inr }}</span></div>
         <div class="summary-line fs-5 fw-bold"><span>To pay</span><span id="sTotal">{{ q.total|inr }}</span></div>
+        <div class="free-del small {{ 'd-none' if not q.free_delivery_gap }}" id="sFreeGap"><i class="fa-solid fa-motorcycle me-1"></i>Add <b data-gap>{{ q.free_delivery_gap|inr if q.free_delivery_gap else '' }}</b> more for free delivery</div>
+        {% if q.delivery_error and cart.fulfilment_type == 'delivery' %}<div class="small text-danger">{{ q.delivery_error }} You can change the address at checkout.</div>{% endif %}
         <a href="{{ url_for('customer.checkout') }}" class="btn btn-primary btn-lg w-100 mt-3 {{ 'disabled' if q.errors }}" id="checkoutBtn">Proceed to checkout <i class="fa-solid fa-arrow-right ms-1"></i></a>
         <a href="{{ url_for('customer.build_tiffin') }}" class="btn btn-link w-100 mt-1">+ Add more items</a>
       </div>

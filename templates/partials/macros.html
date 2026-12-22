@@ -10,8 +10,8 @@
 <span class="veg-dot {{ '' if is_veg else 'nonveg' }}" title="{{ 'Vegetarian' if is_veg else 'Non-vegetarian' }}"></span>
 {%- endmacro %}
 
-{% macro img(path, alt='', cls='') -%}
-<img src="{{ url_for('static', filename=path or 'images/placeholder.svg') }}" alt="{{ alt }}" class="{{ cls }}" loading="lazy">
+{% macro img(path, alt='', cls='', style='') -%}
+<img src="{{ url_for('static', filename=path or 'images/placeholder.svg') }}" alt="{{ alt }}" class="{{ cls }}"{% if style %} style="{{ style }}"{% endif %} loading="lazy">
 {%- endmacro %}
 
 {% macro food_card(item, today) -%}
@@ -38,6 +38,20 @@
       <button class="btn btn-primary btn-sm px-3" data-quick-add-btn aria-label="Add {{ item.name }} to cart" {{ 'disabled' if not ok }}><i class="fa-solid fa-plus"></i> Add</button>
     </div>
   </div>
+</div>
+{%- endmacro %}
+
+{# A recommendation from services/recommend.py. The price shown is today's server price; the button uses
+   the normal cart API, which re-validates and re-prices it. `attr` lets a page hook its own handler. #}
+{% macro rec_card(r, attr='data-add-lines') -%}
+<div class="rec-card">
+  {{ img(r.image, r.name, 'rec-thumb') }}
+  <div class="flex-grow-1 min-w-0">
+    <div class="rec-reason"><i class="fa-solid {{ r.icon }}"></i> {{ r.reason }}</div>
+    <div class="fw-600 text-truncate d-flex align-items-center gap-1">{{ veg(r.is_veg) }}<span class="text-truncate">{{ r.name }}</span></div>
+    <div class="small text-muted">{{ r.price|inr }}{% if r.portion and r.portion != 'Regular' %} · {{ r.portion }}{% endif %}</div>
+  </div>
+  <button type="button" class="btn btn-sm btn-primary rec-add" {{ attr }}='{{ r.lines }}' aria-label="Add {{ r.name }} to cart"><i class="fa-solid fa-plus"></i></button>
 </div>
 {%- endmacro %}
 

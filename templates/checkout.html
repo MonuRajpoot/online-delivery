@@ -12,7 +12,7 @@
         <h2 class="h5 fw-bold mb-3"><span class="badge rounded-pill text-bg-warning me-2">1</span>Contact</h2>
         <div class="row g-3">
           <div class="col-md-6"><label class="form-label" for="customer_name">Name</label><input class="form-control" id="customer_name" name="customer_name" required maxlength="120" value="{{ f.get('customer_name', current_user.name) }}"></div>
-          <div class="col-md-6"><label class="form-label" for="phone">Mobile number</label><input class="form-control" id="phone" name="phone" required inputmode="numeric" maxlength="13" value="{{ f.get('phone', current_user.phone or '') }}" placeholder="10-digit mobile"></div>
+          <div class="col-md-6"><label class="form-label" for="phone">Mobile number</label><input class="form-control" id="phone" name="phone" required inputmode="numeric" maxlength="13" value="{{ f.get('phone', default_phone or '') }}" placeholder="10-digit mobile"></div>
         </div>
       </div>
 
@@ -54,15 +54,15 @@
           <div class="col-md-5"><label class="form-label" for="scheduled_date">Date</label><input type="date" class="form-control" id="scheduled_date" name="scheduled_date" min="{{ today.isoformat() }}" max="{{ max_day.isoformat() }}" value="{{ f.get('scheduled_date', default_day.isoformat()) }}" required></div>
           <div class="col-md-7"><label class="form-label" for="time_slot">Time slot</label>
             <select class="form-select" id="time_slot" name="time_slot" required>{% set ts = f.get('time_slot', default_slot) %}
-              {% for k, v in time_slots %}<option value="{{ k }}" {{ 'selected' if ts == k }}>{{ v }}</option>{% endfor %}</select>
-            <div class="form-text">Slots must be at least 30 minutes away.</div></div>
+              {% for k, v, ok in slots %}<option value="{{ k }}" {{ 'selected' if ts == k }} {{ 'disabled' if not ok }}>{{ v }}{{ ' - closed' if not ok }}</option>{% endfor %}</select>
+            <div class="form-text" id="slotHint">Slots that are less than 30 minutes away are closed.</div></div>
           <div class="col-12"><label class="form-label" for="notes">Notes for the kitchen</label><textarea class="form-control" id="notes" name="notes" rows="2" maxlength="500" placeholder="Less spicy, less oil…">{{ f.get('notes', cart.notes or '') }}</textarea></div>
         </div>
       </div>
 
       <div class="card-soft p-3 p-md-4">
         <h2 class="h5 fw-bold mb-3"><span class="badge rounded-pill text-bg-warning me-2">4</span>Payment</h2>
-        {% set pm = f.get('payment_method', 'cod') %}
+        {% set pm = f.get('payment_method', default_payment) %}
         <div class="vstack gap-2">
           <label class="d-flex gap-2 p-3 border rounded-3 bg-white"><input class="form-check-input" type="radio" name="payment_method" value="cod" {{ 'checked' if pm == 'cod' }}><span><span class="fw-600"><i class="fa-solid fa-money-bill-wave text-green me-1"></i>Cash on Delivery / at pickup</span><br><span class="small text-muted">Pay when you receive your tiffin.</span></span></label>
           {% if demo_enabled %}
@@ -76,7 +76,7 @@
 
     <div class="col-lg-5">
       <div class="card-soft p-3 p-md-4 builder-summary">
-        <h2 class="h5 fw-bold">Order summary</h2>
+        <div class="d-flex justify-content-between align-items-baseline"><h2 class="h5 fw-bold">Order summary</h2><a href="{{ url_for('customer.cart') }}" class="small fw-600"><i class="fa-solid fa-pen me-1"></i>Edit cart</a></div>
         {% for l in q.lines %}
         <div class="summary-line"><span>{{ l.quantity }} × {{ l.name }}{% if l.show_portion %} <span class="small text-muted">({{ l.portion }})</span>{% endif %}</span><span>{{ l.line_total|inr }}</span></div>
         {% endfor %}
@@ -86,9 +86,11 @@
         <div class="summary-line text-green"><span>Discount {% if cart.coupon_code %}({{ cart.coupon_code }}){% endif %}</span><span id="cDiscount">−{{ q.discount|inr }}</span></div>
         <div class="summary-line"><span>Delivery <span class="small text-muted" id="cEst"></span></span><span id="cDelivery">{{ q.delivery_charge|inr }}</span></div>
         <div class="summary-line fs-5 fw-bold"><span>Total</span><span id="cTotal">{{ q.total|inr }}</span></div>
+        <div class="free-del small {{ 'd-none' if not q.free_delivery_gap }}" id="cFreeGap"><i class="fa-solid fa-motorcycle me-1"></i>Add <b data-gap>{{ q.free_delivery_gap|inr if q.free_delivery_gap else '' }}</b> more for free delivery · <a href="{{ url_for('customer.cart') }}">add items</a></div>
         <div class="small text-danger" id="cError">{{ q.delivery_error or q.coupon_error or '' }}</div>
+        <div class="small text-muted mt-2" id="cWhen"></div>
         <input type="hidden" name="coupon_code" value="{{ cart.coupon_code or '' }}">
-        <button class="btn btn-primary btn-lg w-100 mt-3" type="submit" data-loading="Placing order…"><i class="fa-solid fa-lock me-2"></i>Place order</button>
+        <button class="btn btn-primary btn-lg w-100 mt-3" type="submit" data-loading="Placing order…"><i class="fa-solid fa-lock me-2"></i>Place order · <span id="cBtnTotal">{{ q.total|inr }}</span></button>
         <p class="small text-muted mt-2 mb-0">Final amount is calculated on our server. By placing the order you agree to our prototype terms.</p>
       </div>
     </div>

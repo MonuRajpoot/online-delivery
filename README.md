@@ -106,9 +106,13 @@ Use three browser windows (or one normal and two private windows) so each role h
 * **Meal packages**: Mini, Regular, Premium and Healthy (admin-editable). Each can be ordered as-is or opened in the builder to customise.
 * **Daily specials**: a weekly Mon–Sun schedule plus one-off future dates.
 * **Menu**: search, category, veg filter, price range, and sort by popularity, price or name.
-* **Cart & checkout**: saved or new address, pincode-based delivery charges, coupons, time-slot validation, and COD, UPI (demo), Online (demo) or wallet credits.
+* **Personal home page** (signed-in customers): a live strip for an order in progress; **Order again** cards for the customer's repeat orders, re-priced for today with unavailable items flagged; **Picked for you** suggestions; one-tap saved combos; and a "your usual ₹X tiffin" budget shortcut. See *Recommendations* below.
+* **Cart**: **Complete your meal** suggestions (a missing dal, sabzi or roti/rice first, then add-ons other customers order with what's in the cart), **save the cart as a named combo**, a hint for the best coupon you qualify for (or how much more unlocks one), the real delivery charge for your default address, and an "add ₹X for free delivery" nudge.
+* **Checkout**: the default address, last-used payment method and phone are pre-selected. Closed time slots are disabled (the same rules as the server check) and refresh when the date changes. There's a plain-language "Delivery tomorrow, 1–2 PM" line, a live total on the Place order button and an Edit cart link. COD, UPI (demo), Online (demo) or wallet credits.
+* **Reorder**: "Order again" on past orders opens a preview of every line at today's price (up, down or unavailable) before anything is added. You can then add it to your cart, replace your cart, or reorder and go straight to checkout. Fulfilment type and kitchen notes are carried over.
+* **Saved combos / favourites**: save from the builder, the cart or a past order; rename, edit in the builder, delete, and reorder in one tap at today's prices.
 * **Order tracking**: Placed → Accepted → Preparing → Ready → Out for delivery → Delivered (or Cancelled, with a reason). Updates automatically.
-* **Account**: profile, password, addresses, order history, repeat order (at current prices), favourites, subscriptions, wallet ledger, offers and feedback.
+* **Account**: profile, password, addresses, order history, favourites, subscriptions, wallet ledger, offers and feedback.
 * **Notifications** for order and subscription events.
 
 ### Subscriptions
@@ -177,6 +181,7 @@ services/
   pricing.py         ALL price, discount, coupon and delivery calculations
   ordering.py        cart, checkout, status workflow, cancellations, refunds, favourites
   budget.py          budget suggestions
+  recommend.py       personal picks, "order again", complete-your-meal, reorder preview, coupon hints
   inventory.py       stock movements and recipe-based consumption
   subscriptions.py   meal generation, pause/resume/skip, order generation
   analytics.py       dashboard, finance and reports
@@ -260,6 +265,13 @@ Package items use their component items' recipes. Every deduction is written as 
 * Cancelling refunds, as wallet credits, the value of exactly the meals being cancelled (`price − price × meals kept ÷ total meals`). A cash plan that was never collected stays payable for the meals already served.
 * A subscription can be renewed only once.
 
+**Recommendations (`services/recommend.py`).** Every suggestion comes from real data and is priced by the server. Adding one goes through the normal validated cart API.
+* *Customer profile*: the last 40 non-cancelled, non-subscription orders. Each item is weighted by recency (an order 30 days old counts half), package components count too, and the usual portion per item is remembered. A customer who has only ever ordered veg is never shown non-veg dishes.
+* *Picked for you*: your regulars ("Your regular · 6×"), then items other customers order **together with** your regulars (co-occurrence over the last 400 orders), today's special, then the most-ordered dishes. At most two per category, and only items orderable today. New customers see the most-ordered dishes, labelled as such.
+* *Order again*: past orders grouped by identical contents, ranked by how often they were repeated.
+* *Complete your meal*: fills a missing dal, sabzi or roti/rice first (choosing your favourite, then what's ordered together, then popularity), then add-ons ordered together with the cart.
+* *Coupon hint*: every active coupon is checked with the same `validate_coupon` used at checkout. The best saving is offered, or the smallest top-up that would unlock one. Nothing is applied automatically.
+
 **Admin price checks.** Portion prices must rise with size (Small ≤ Regular ≤ Large), and quantity factors must be below 1 for Small and above 1 for Large. Saving an item or package priced below its variable cost, or a package dearer than its items bought separately, shows a warning.
 
 ---
@@ -309,7 +321,7 @@ JSON endpoints used by the frontend (session auth plus CSRF header for writes):
 | PATCH/DELETE | `/api/cart/items/<id>` | customer | Change quantity or remove |
 | POST | `/api/cart/meta` | customer | Fulfilment, date, slot, notes |
 | POST/DELETE | `/api/cart/coupon` | customer | Apply or remove a coupon |
-| POST | `/api/checkout/quote` | customer | Quote for a pincode, address or date |
+| POST | `/api/checkout/quote` | customer | Quote for a pincode, address or date, plus which time slots are open that day |
 | POST | `/api/favorites` | customer | Save a favourite tiffin |
 | GET | `/api/orders/<id>/status` | owner / staff | Live tracking |
 | GET | `/api/notifications/count` | logged in | Unread count |
@@ -326,7 +338,7 @@ pip install -r requirements.txt
 python -m pytest -q
 ```
 
-There are 82 tests. Each runs on its own copy of a freshly seeded temporary database, so your `instance/tiffin.db` is never touched. Coverage includes:
+There are 100 tests. Each runs on its own copy of a freshly seeded temporary database, so your `instance/tiffin.db` is never touched. Coverage includes:
 * registration and login, and role access (customer vs kitchen vs admin, anonymous);
 * customers can't view or cancel others' orders or use others' addresses;
 * kitchen can't perform admin operations or cancel orders;
@@ -338,6 +350,7 @@ There are 82 tests. Each runs on its own copy of a freshly seeded temporary data
 * subscriptions: exact meal counts, pause/resume, skip/unskip, idempotent order generation, and the database blocking duplicate meals;
 * admin food CRUD, upload validation, inventory purchase/reduce, dashboard and finance calculations, and CSV reports;
 * business rules (`test_business_rules.py`): pausing doesn't lose today's meal; repeated pause/resume doesn't add meals; refunds cover exactly the cancelled meals; staff-cancelled subscription meals are replaced; renewal happens only once; subscribers can't switch to dearer packages; subscription revenue is earned per meal served; cancelling returns exactly the stock deducted and reverts popularity; small budgets use Small portions; portion price order and plan default package are validated;
+* recommendations and reorder (`test_recommendations.py`): picks come from history, are orderable, varied and priced by the server; unavailable items are never suggested; new customers get a fallback; "complete your meal" fills missing parts; the reorder preview flags price changes and unavailable items; replace-cart reorder uses today's prices; no access to another customer's order or favourite; saved combos and renaming; open slots match the server's slot validation; free-delivery gap; coupon hints match real coupon validation;
 * a smoke test that renders every page for every role.
 
 ---

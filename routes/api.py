@@ -154,8 +154,10 @@ def checkout_quote():
                 pincode = a.pincode
         q = pricing.quote(current_user, ordering.cart_lines(cart), cart.fulfilment_type, pincode,
                           data.get("coupon_code") or cart.coupon_code, day, strict=False)
+        from utils import available_slots
+        slots = [{"key": k, "label": label, "ok": ok} for k, label, ok in available_slots(day)]
         db.session.commit()
-        return jsonify(ok=True, quote=pricing.quote_to_json(q))
+        return jsonify(ok=True, quote=pricing.quote_to_json(q), slots=slots)
     except (ValidationError, ValueError) as e:
         db.session.rollback()
         return _err(e)

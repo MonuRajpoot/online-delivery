@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/macros.html" import food_card, img, veg %}
+{% from "partials/macros.html" import food_card, img, veg, rec_card %}
 {% block content %}
 <section class="hero">
   <div class="container py-5">
@@ -30,6 +30,62 @@
     </div>
   </div>
 </section>
+
+{% if personal %}
+<section class="container mt-4" id="for-you">
+  {% if personal.active %}{% set ao = personal.active %}
+  <a href="{{ url_for('customer.order_detail', order_id=ao.id) }}" class="active-order-strip mb-3 text-reset">
+    <span class="pulse-dot"></span>
+    <span class="flex-grow-1 min-w-0"><span class="fw-600">Order {{ ao.order_number }}</span> · {{ ao.status_label }}
+      <span class="small text-muted d-block d-sm-inline">{{ ao.slot_label }}{% if ao.scheduled_date != today %} · {{ ao.scheduled_date.strftime('%a %d %b') }}{% endif %}</span></span>
+    <span class="fw-600 text-brand text-nowrap">Track <i class="fa-solid fa-arrow-right"></i></span>
+  </a>
+  {% endif %}
+  <div class="card-soft p-3 p-md-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <span class="eyebrow">{{ personal.greeting }}, {{ current_user.first_name }}</span>
+        <h2 class="h4 fw-bold mb-0">{{ 'What are we having for ' ~ personal.meal ~ '?' }}</h2>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        {% if personal.budget %}<a class="chip" href="{{ url_for('customer.build_tiffin', budget=personal.budget) }}" title="Based on what you usually spend"><i class="fa-solid fa-wallet me-1"></i>Your usual ₹{{ personal.budget }} tiffin</a>{% endif %}
+        {% for f in personal.favourites %}<form method="post" action="{{ url_for('customer.order_favourite', fav_id=f.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="chip border-0"><i class="fa-solid fa-heart me-1 text-brand"></i>{{ f.name }}</button></form>{% endfor %}
+      </div>
+    </div>
+
+    {% if personal.usuals %}
+    <h3 class="h6 fw-bold text-muted text-uppercase small mb-2"><i class="fa-solid fa-rotate-right me-1"></i>Order again</h3>
+    <div class="row g-2 mb-3">
+      {% for u in personal.usuals %}{% set pv = u.preview %}
+      <div class="col-md-4">
+        <div class="usual-card h-100">
+          <div class="small text-muted mb-1">{{ 'Ordered ' ~ u.times ~ '× · ' if u.times > 1 }}last {{ u.order.created_at.strftime('%d %b') }}</div>
+          <div class="fw-600 usual-items">{{ u.summary }}</div>
+          <div class="d-flex justify-content-between align-items-center mt-2 gap-2">
+            <span><span class="price">{{ pv.now_total|inr }}</span>
+              {% if pv.now_total != pv.then_total and pv.available == pv.rows|length %}<span class="small text-muted ms-1">was {{ pv.then_total|inr }}</span>{% endif %}
+              {% if pv.available < pv.rows|length %}<span class="small text-danger ms-1">{{ pv.rows|length - pv.available }} unavailable</span>{% endif %}</span>
+            <span class="d-flex gap-1">
+              <a href="{{ url_for('customer.reorder', order_id=u.order.id) }}" class="btn btn-sm btn-soft" title="See details before reordering">Details</a>
+              <form method="post" action="{{ url_for('customer.reorder', order_id=u.order.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-primary"><i class="fa-solid fa-bolt me-1"></i>Reorder</button></form>
+            </span>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if personal.picks %}
+    <h3 class="h6 fw-bold text-muted text-uppercase small mb-2"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>{{ 'Picked for you' if personal.has_history else 'Start with a favourite' }}</h3>
+    <div class="rec-row" data-no-reveal>
+      {% for r in personal.picks %}{{ rec_card(r) }}{% endfor %}
+    </div>
+    <p class="small text-muted mb-0 mt-2">{{ 'Based on your past orders and what customers order together.' if personal.has_history else 'Most-ordered dishes from our kitchen. Your picks get more personal after your first order.' }}</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
 
 {% if specials_today %}
 {% set sp = specials_today[0] %}
