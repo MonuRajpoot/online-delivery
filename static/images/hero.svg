@@ -57,5 +57,5 @@
   <!-- leaves -->
   <path d="M440 120 q30 -30 60 0 q-30 30 -60 0z" fill="#3B8F5E"/>
   <path d="M60 150 q25 -28 55 -4 q-28 26 -55 4z" fill="#4FA56F"/>
-  <circle cx="470" cy="210" r="8" fill="#EE6C1F"/><circle cx="90" cy="215" r="6" fill="#F59E0B"/>
+  <circle cx="470" cy="210" r="8" fill="#E8552B"/><circle cx="90" cy="215" r="6" fill="#F4B23E"/>
 </svg>

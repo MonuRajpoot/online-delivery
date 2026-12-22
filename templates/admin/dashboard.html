@@ -34,7 +34,7 @@
     <div class="sub">{% if stats.awaiting_payment %}{{ stats.awaiting_payment }} awaiting payment{% else %}<a href="{{ url_for('kitchen.dashboard') }}">Open kitchen board <i class="fa-solid fa-arrow-right small"></i></a>{% endif %}</div>
   </div>
   <div class="stat-card">
-    <div class="d-flex justify-content-between align-items-start"><div class="label">Average order value</div><div class="ico" style="background:#EE6C1F1a;color:#D85A10"><i class="fa-solid fa-scale-balanced"></i></div></div>
+    <div class="d-flex justify-content-between align-items-start"><div class="label">Average order value</div><div class="ico" style="background:#E8552B1a;color:#CC4420"><i class="fa-solid fa-scale-balanced"></i></div></div>
     <div class="value">{{ stats.avg_order_value|inr }}</div>
     <div class="sub">excl. subscriptions</div>
   </div>
@@ -45,9 +45,9 @@
   {% for label, value, icon, color, sub in [
     ('Total orders', stats.total_orders, 'fa-receipt', '#2F80ED', stats.cancelled_orders ~ ' cancelled'),
     ("Today's orders", stats.today_orders, 'fa-calendar-day', '#5B3BB5', ''),
-    ('Completed orders', stats.completed_orders, 'fa-circle-check', '#1E6B4F', ''),
+    ('Completed orders', stats.completed_orders, 'fa-circle-check', '#1F7A4F', ''),
     ('Customers', stats.total_customers, 'fa-users', '#0B6A92', ''),
-    ('Active subscriptions', stats.active_subscriptions, 'fa-calendar-check', '#1E6B4F', ''),
+    ('Active subscriptions', stats.active_subscriptions, 'fa-calendar-check', '#1F7A4F', ''),
   ] %}
   <div class="stat-card compact d-flex align-items-center gap-3">
     <div class="ico" style="background:{{ color }}1a;color:{{ color }}"><i class="fa-solid {{ icon }}"></i></div>

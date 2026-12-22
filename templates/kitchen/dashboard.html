@@ -12,7 +12,7 @@
 </div>
 
 <div class="stat-grid mb-3" id="kStats">
-  {% for key, label, icon, color in [('today_total','Orders today','fa-receipt','#EE6C1F'),('new','New','fa-bell','#B4500E'),('in_progress','Preparing','fa-fire','#2F80ED'),('ready','Ready / dispatch','fa-box','#5B3BB5'),('completed','Completed','fa-circle-check','#1E6B4F')] %}
+  {% for key, label, icon, color in [('today_total','Orders today','fa-receipt','#E8552B'),('new','New','fa-bell','#B4500E'),('in_progress','Preparing','fa-fire','#2F80ED'),('ready','Ready / dispatch','fa-box','#5B3BB5'),('completed','Completed','fa-circle-check','#1F7A4F')] %}
   <div class="stat-card compact d-flex align-items-center gap-3"><div class="ico" style="background:{{ color }}1a;color:{{ color }}"><i class="fa-solid {{ icon }}"></i></div><div><div class="label">{{ label }}</div><div class="value" data-stat="{{ key }}">{{ stats[key] }}</div></div></div>
   {% endfor %}
 </div>
@@ -22,7 +22,7 @@
     <div class="row g-3">
       <div class="col-md-4"><div class="k-col"><h5 class="fw-bold"><span><span class="k-col-head-dot" style="background:#F5B342"></span>New orders</span> <span class="badge text-bg-warning" data-count="new">0</span></h5><div data-col="new"></div></div></div>
       <div class="col-md-4"><div class="k-col"><h5 class="fw-bold"><span><span class="k-col-head-dot" style="background:#2F80ED"></span>In the kitchen</span> <span class="badge text-bg-primary" data-count="cooking">0</span></h5><div data-col="cooking"></div></div></div>
-      <div class="col-md-4"><div class="k-col"><h5 class="fw-bold"><span><span class="k-col-head-dot" style="background:#1E6B4F"></span>Ready / dispatch</span> <span class="badge text-bg-success" data-count="ready">0</span></h5><div data-col="ready"></div></div></div>
+      <div class="col-md-4"><div class="k-col"><h5 class="fw-bold"><span><span class="k-col-head-dot" style="background:#1F7A4F"></span>Ready / dispatch</span> <span class="badge text-bg-success" data-count="ready">0</span></h5><div data-col="ready"></div></div></div>
     </div>
   </div>
   <div class="col-xl-3">

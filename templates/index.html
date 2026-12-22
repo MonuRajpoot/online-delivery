@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% from "partials/macros.html" import food_card, img, veg, rec_card %}
 {% block content %}
-<section class="hero">
+<section class="hero" data-parallax-root>
+  <span class="blob b1" aria-hidden="true"></span><span class="blob b2" aria-hidden="true"></span><span class="blob b3" aria-hidden="true"></span>
   <div class="container py-5">
     <div class="row align-items-center g-5">
       {% set from_price = packages|map(attribute='price')|min if packages else none %}
@@ -14,20 +15,53 @@
           <a href="{{ url_for('customer.menu') }}" class="btn btn-outline-success btn-lg px-4">Explore Today's Menu <i class="fa-solid fa-arrow-right ms-1 small"></i></a>
         </div>
         <div class="trust reveal" style="--d:240ms">
-          {% if from_price %}<span><i class="fa-solid fa-circle-check"></i> Meals from {{ from_price|inr }}</span>{% endif %}
           <span><i class="fa-solid fa-circle-check"></i> Pick every item</span>
           <span><i class="fa-solid fa-circle-check"></i> Small, Regular or Large</span>
+          <span><i class="fa-solid fa-circle-check"></i> Delivery or takeaway</span>
+        </div>
+        <div class="hero-stats reveal" style="--d:300ms">
+          <div><span class="n" data-countup="{{ menu_today|length }}">{{ menu_today|length }}</span><span class="l">dishes on today's menu</span></div>
+          {% if from_price %}<div><span class="n">₹<span data-countup="{{ from_price|int }}">{{ from_price|int }}</span></span><span class="l">full meals from</span></div>{% endif %}
+          <div><span class="n" data-countup="{{ categories|length }}">{{ categories|length }}</span><span class="l">categories to mix</span></div>
         </div>
       </div>
       <div class="col-lg-6">
         <div class="hero-art text-center reveal" style="--d:150ms">
-          <img src="{{ url_for('static', filename='images/hero.svg') }}" alt="Steel tiffin box with roti, dal and sabzi">
-          <div class="float-chip d-none d-sm-flex" style="top:8%;left:2%"><span class="e">🫓</span><span>4 Rotis<small>from ₹20</small></span></div>
-          <div class="float-chip d-none d-sm-flex" style="top:40%;right:0;animation-delay:1.2s"><span class="e">🍲</span><span>Dal Tadka<small>₹25 · Regular</small></span></div>
-          <div class="float-chip d-none d-sm-flex" style="bottom:6%;left:10%;animation-delay:2.4s"><span class="e">💰</span><span>Full tiffin<small>within ₹70</small></span></div>
+          <span class="hero-ring" aria-hidden="true"></span>
+          <img src="{{ url_for('static', filename='images/hero.svg') }}" alt="Steel tiffin box with roti, dal and sabzi" data-depth="6">
+          <div class="float-chip d-none d-sm-flex" style="top:8%;left:2%" data-depth="18"><span class="e">🫓</span><span>4 Rotis<small>from ₹20</small></span></div>
+          <div class="float-chip d-none d-sm-flex" style="top:40%;right:0;animation-delay:1.2s" data-depth="26"><span class="e">🍲</span><span>Dal Tadka<small>₹25 · Regular</small></span></div>
+          <div class="float-chip d-none d-sm-flex" style="bottom:6%;left:10%;animation-delay:2.4s" data-depth="14"><span class="e">💰</span><span>Full tiffin<small>within ₹70</small></span></div>
         </div>
       </div>
     </div>
+  </div>
+</section>
+
+{% if menu_today %}
+<div class="menu-marquee" aria-label="On today's menu">
+  <div class="track">
+    {% for loop_no in range(2) %}
+    <div class="lane" {% if loop_no %}aria-hidden="true"{% endif %}>
+      {% for i in menu_today[:14] %}
+      <a href="{{ url_for('customer.menu', q=i.name) }}" class="mq-item" {% if loop_no %}tabindex="-1"{% endif %}>
+        {{ img(i.image, '', 'mq-img') }}<span>{{ i.name }}</span><b>{{ i.price|inr }}</b></a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<section class="container mt-4">
+  <div class="cat-tiles" data-no-reveal>
+    {% for c in categories %}{% set n = cat_counts.get(c.id, 0) %}
+    <a href="{{ url_for('customer.menu', category=c.slug) }}" class="cat-tile ct-{{ loop.index0 % 6 }}">
+      <span class="ci"><i class="fa-solid {{ c.icon or 'fa-utensils' }}"></i></span>
+      <span class="cn">{{ c.name }}</span>
+      <span class="cc">{{ n }} {{ 'dish' if n == 1 else 'dishes' }} today</span>
+    </a>
+    {% endfor %}
   </div>
 </section>
 

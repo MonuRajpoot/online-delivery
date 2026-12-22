@@ -159,7 +159,7 @@
         box.innerHTML = `<div class="small fw-600 mb-2">Tiffins within ${DT.inr(d.budget)} <span class="fw-normal text-muted">(food total - delivery, if any, is added at checkout)</span> - tap to use, then customise freely:</div>
           <div class="row g-2">${d.suggestions.map((s, idx) => `
           <div class="col-sm-6 col-xl-3"><div class="suggestion">
-            <div class="d-flex justify-content-between"><span class="fw-bold">${esc(s.title)}</span><span class="badge text-bg-light">${s.utilisation}% used</span></div>
+            <div class="d-flex justify-content-between align-items-start gap-2"><span class="fw-bold">${esc(s.title)}</span><span class="badge rounded-pill flex-shrink-0 save-pill">${s.utilisation}% used</span></div>
             <ul>${s.items.map((i) => `<li><span>${i.quantity} × ${esc(i.name)}${i.portion && i.portion !== "Regular" ? ` <span class="text-muted">(${esc(i.portion)})</span>` : ""}</span><span>${DT.inr(i.line_total)}</span></li>`).join("")}</ul>
             <div class="d-flex justify-content-between fw-600 border-top pt-2"><span>Total ${DT.inr(s.total)}</span><span class="text-green">${DT.inr(s.remaining)} left</span></div>
             <button class="btn btn-success btn-sm mt-2" data-use="${idx}">Use this tiffin</button>
@@ -244,12 +244,14 @@
       const ok = await DT.confirmDialog("This tiffin is over your budget. Add it to the cart anyway?");
       if (!ok) return;
     }
-    await DT.withLoading(e.currentTarget, async () => {
+    const btn = e.currentTarget;
+    await DT.withLoading(btn, async () => {
       try {
         const d = await DT.api("/api/cart/add", { method: "POST", body: {
           lines: lines(), fulfilment_type: fulfil(), time_slot: $("#slotSel").value,
           scheduled_date: $("#dateSel").value, notes: $("#notes").value } });
         DT.setCartCount(d.cart_count);
+        DT.flyToCart?.(btn);
         DT.toast(d.message);
         state.sel.clear(); renderMenu(); renderSummary();
         setTimeout(() => { window.location.href = "/cart"; }, 600);

@@ -1,8 +1,8 @@
 /* Admin dashboard charts - data from /api/admin/analytics (computed from the database). */
 (async function () {
   if (!window.Chart) return;
-  const BRAND = "#EE6C1F", GREEN = "#1E6B4F", INK = "#1F1B16", MUTED = "#8A8075", GRID = "#F1EAE0";
-  const PALETTE = ["#EE6C1F", "#1E6B4F", "#2F80ED", "#F5B342", "#8E6CE0", "#38A9D6", "#E5484D", "#3BAA7E", "#B4500E"];
+  const BRAND = "#E8552B", GREEN = "#1F7A4F", INK = "#2A1A12", MUTED = "#8A7466", GRID = "#F3E6D8";
+  const PALETTE = ["#E8552B", "#1F7A4F", "#2F80ED", "#F4B23E", "#8E6CE0", "#38A9D6", "#E5484D", "#3BAA7E", "#A93619"];
   const STATUS_COLORS = ["#F5C451", "#2F80ED", "#F08A3C", "#8E6CE0", "#38A9D6", GREEN, "#E5484D"];
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -39,7 +39,7 @@
   const rev = new Chart(document.getElementById("revChart"), {
     type: "bar",
     data: { labels: data.daily.labels, datasets: [{ label: "Revenue", data: data.daily.values,
-      backgroundColor: (c) => vGradient(c, "rgba(244,123,42,.55)", "#EE6C1F"), hoverBackgroundColor: "#D85A10",
+      backgroundColor: (c) => vGradient(c, "rgba(255,138,61,.55)", "#E8552B"), hoverBackgroundColor: "#CC4420",
       borderRadius: 8, borderSkipped: false, maxBarThickness: 34 }] },
     options: { maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => " " + rupee(c.parsed.y) } } },
       scales: { ...axis, y: { ...axis.y, ticks: { callback: rupeeShort } } } },
@@ -75,7 +75,7 @@
   new Chart(document.getElementById("growthChart"), {
     data: { labels: data.growth.labels, datasets: [
       { type: "line", label: "Total customers", data: data.growth.cumulative, borderColor: GREEN, borderWidth: 2.5, tension: .35, pointRadius: 3,
-        pointBackgroundColor: "#fff", pointBorderWidth: 2, fill: true, backgroundColor: (c) => vGradient(c, "rgba(30,107,79,0)", "rgba(30,107,79,.18)"), order: 1 },
+        pointBackgroundColor: "#fff", pointBorderWidth: 2, fill: true, backgroundColor: (c) => vGradient(c, "rgba(31,122,79,0)", "rgba(31,122,79,.18)"), order: 1 },
       { type: "bar", label: "New customers", data: data.growth.new, backgroundColor: "#F5C451", borderRadius: 6, borderSkipped: false, maxBarThickness: 22, order: 2 },
     ] },
     options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false }, plugins: { legend: { position: "bottom" } },

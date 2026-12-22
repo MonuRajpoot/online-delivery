@@ -12,7 +12,7 @@
     {% for day, specials in week %}
       {% for sp in specials %}
       <div class="col-sm-6 col-lg-4">
-        <div class="card food-card lift" {% if day == today %}style="border:2px solid var(--brand);box-shadow:0 0 0 4px rgba(238,108,31,.10)"{% endif %}>
+        <div class="card food-card lift" {% if day == today %}style="border:2px solid var(--brand);box-shadow:0 0 0 4px rgba(232,85,43,.10)"{% endif %}>
           <div class="thumb">{{ img(sp.image, sp.name) }}
             <span class="tag" {% if day == today %}style="background:var(--brand);color:#fff"{% endif %}>{{ 'Today · ' ~ day.strftime('%A') if day == today else day.strftime('%A, %d %b') }}</span>
             {% if sp.special_date %}<span class="tag tag-right text-brand">One-day special</span>{% endif %}</div>

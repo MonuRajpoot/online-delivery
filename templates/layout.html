@@ -4,20 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="{{ csrf_token() }}">
-  <meta name="theme-color" content="#EE6C1F">
+  <meta name="theme-color" content="#E8552B">
   <meta name="description" content="{{ business_name }} - build your own homestyle tiffin in Gurugram. {{ tagline }}">
   <title>{% block title %}{{ business_name }} · {{ tagline }}{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='images/logo.svg') }}" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
   {% block head %}{% endblock %}
 </head>
 <body class="{% block body_class %}{% endblock %}">
+<div class="page-progress" aria-hidden="true"><span></span></div>
 {% block body %}{% endblock %}
+<button type="button" class="to-top" aria-label="Back to top" data-to-top><i class="fa-solid fa-arrow-up"></i></button>
 
 <div class="toast-container position-fixed top-0 end-0 p-3" id="toastArea" style="z-index:1090"></div>
 

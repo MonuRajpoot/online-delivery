@@ -25,9 +25,11 @@ def index():
     today = today_ist()
     specials_today = DailySpecial.for_date(today)
     packages = MealPackage.query.filter_by(is_active=True).order_by(MealPackage.sort_order).all()
-    popular = [i for i in FoodItem.query.order_by(FoodItem.times_ordered.desc()).limit(12).all()
-               if i.is_orderable(today)][:8]
+    menu_today = [i for i in FoodItem.query.order_by(FoodItem.times_ordered.desc()).all()
+                  if i.is_orderable(today) and i.category.is_active]
+    popular = menu_today[:8]
     categories = FoodCategory.query.filter_by(is_active=True).order_by(FoodCategory.sort_order).all()
+    cat_counts = {c.id: sum(1 for i in menu_today if i.category_id == c.id) for c in categories}
     plans = SubscriptionPlan.query.filter_by(is_active=True).order_by(SubscriptionPlan.sort_order).all()
     reviews = Review.query.filter(Review.rating >= 4).order_by(Review.created_at.desc()).limit(3).all()
     personal = None
@@ -45,7 +47,8 @@ def index():
             "has_history": profile.has_history,
         }
     return render_template("index.html", specials_today=specials_today, packages=packages, popular=popular,
-                           categories=categories, plans=plans, reviews=reviews, personal=personal)
+                           categories=categories, plans=plans, reviews=reviews, personal=personal,
+                           menu_today=menu_today, cat_counts=cat_counts)
 
 
 @bp.route("/menu")
